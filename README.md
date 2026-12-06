@@ -19,14 +19,14 @@ In `daten/ausschluss.csv` eine Zeile ergänzen, z. B. `MS-TL0189,2027-03-15,Kerz
 Datum = der Morgen der Frostnacht. Sonst lernt das System aus verfälschten Werten.
 
 ## Was automatisch passiert
-- Täglich früh: Modellarchiv nachladen, Korrektur neu lernen, Soll-Ist-Vergleich aktualisieren.
-- Die Seite holt beim Öffnen und alle 30 Minuten die neuesten Modellvorhersagen und korrigiert sie.
+- Alle 3 Stunden: neueste Modellrechnungen holen und speichern, Korrektur neu lernen, Vorschau und Soll-Ist-Vergleich aktualisieren.
+- Seite: https://christophsimon-code.github.io/frostprognose/
 
 ## Aufbau (technisch)
 - `frost/system.py` – Daten, Lernen (Ridge-Regression je Vorlauf 0/1/2 Tage), ehrliche Prüfung (Monat ausgelassen)
 - `web/vorlage.html` – Vorschau-Seite; `site/` – fertige Seite (wird erzeugt)
-- `daten/archiv` – gespeicherte Vortagesprognosen der Modelle (Open-Meteo Previous-Runs-API)
-- `.github/workflows/aktualisieren.yml` – tägliche Aktualisierung und Veröffentlichung über GitHub Pages
-- Optional: Open-Meteo-API-Schlüssel als Repository-Secret `OPEN_METEO_APIKEY` (kommerzielle Nutzung)
+- `daten/archiv` – archivierte Vortagesprognosen 2025–2026 zum Anlernen; `daten/sammlung` – eigenes Archiv ab 6.12.2026
+- `.github/workflows/aktualisieren.yml` – alle 3 Stunden: Modelle holen, archivieren, Vorschau rechnen, Seite (Zweig gh-pages) veröffentlichen
+- Datenquellen: DWD Open Data (ICON-D2, ICON-EU), ECMWF Open Data (CC BY 4.0), GeoSphere Austria Data Hub (CC BY 4.0)
 
 Lokal: `pip install -r requirements.txt && python run.py`

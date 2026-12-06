@@ -7,8 +7,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  pages: write
-  id-token: write
 concurrency: { group: frost, cancel-in-progress: false }
 jobs:
   lernen:
@@ -26,11 +24,12 @@ jobs:
           git add daten/sammlung daten/gitter_*.json site
           git diff --cached --quiet || git commit -m "Vorschau aktualisiert [skip ci]"
           git push
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: site }
-  veroeffentlichen:
-    needs: lernen
-    runs-on: ubuntu-latest
-    environment: { name: github-pages }
-    steps:
-      - uses: actions/deploy-pages@v4
+      - name: Seite veröffentlichen (Zweig gh-pages)
+        run: |
+          mkdir -p /tmp/seite && cp -r site/. /tmp/seite/ && touch /tmp/seite/.nojekyll
+          cd /tmp/seite
+          git init -q -b gh-pages
+          git config user.name "frostprognose-bot"
+          git config user.email "frostprognose-bot@users.noreply.github.com"
+          git add -A && git commit -q -m "Vorschau $(date -u +%Y-%m-%dT%H:%M)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages

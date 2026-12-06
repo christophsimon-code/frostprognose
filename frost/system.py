@@ -231,7 +231,7 @@ def stuendlich_lernen(A, ref):
 # ---------------------------------------------------------------- Seite bauen
 def seite_bauen(ergebnis, pruef):
     p1 = pruef[1].dropna().sort_index()
-    letzte = p1[p1.index >= p1.index.max() - pd.Timedelta(days=30)]
+    letzte = p1[p1.index > p1.index.max() - pd.Timedelta(days=7)]
     soll_ist = [{"n": i.strftime("%Y-%m-%d"), "g": round(r.gemessen, 1), "v": round(r.vorschau, 1),
                  "d2": round(r.d2, 1), "ec": round(r.ec, 1)} for i, r in letzte.iterrows()]
     # alle Frühjahrs-Frostnächte für die Tabelle "Frostnächte im Rückblick"

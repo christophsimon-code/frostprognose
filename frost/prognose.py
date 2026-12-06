@@ -56,6 +56,7 @@ def rechnen(daten, korr, jetzt=None):
     H["td"] = eu.td.reindex(zeiten)
     H["arome"] = arome.t2m.reindex(zeiten) if len(arome) else np.nan
     H["ens10"] = ens.t2m_p10.reindex(zeiten) if len(ens) else np.nan
+    H["cloud_arome"] = arome.cloud.reindex(zeiten) if len(arome) else np.nan
 
     # stündliche Kurve
     st = korr["stuendlich"]
@@ -103,14 +104,19 @@ def rechnen(daten, korr, jetzt=None):
             arome=None if w.arome.count() < 10 else round(w.arome.min(), 1),
             ens10=None if w.ens10.count() < 10 else round(w.ens10.min(), 1),
             unter0=int((w.kurve < 0).sum()), unter1=int((w.kurve < -1).sum()), unter2=int((w.kurve < -2).sum()),
-            ab0=next((t.strftime("%H:%M") for t, v in w.kurve.items() if v < 0), None)))
+            ab0=next((t.strftime("%H:%M") for t, v in w.kurve.items() if v < 0), None),
+            bis0=next((t.strftime("%H:%M") for t, v in list(w.kurve.items())[::-1] if v < 0), None),
+            tmin_zeit=w.kurve.idxmin().strftime("%H:%M"),
+            wolken=round(float(f["cloud"])), wind=round(float(f["wind"]), 1),
+            wolken_arome=None if w.cloud_arome.count() < 10 else round(float(w.cloud_arome.mean()))))
     rec = lambda s: [None if not np.isfinite(v) else round(float(v), 1) for v in s]
     return dict(
         stand=jetzt.strftime("%Y-%m-%dT%H:%M"),
         rechnungen={k: f"{v[0]:%Y-%m-%dT%H:%M}" for k, v in daten.items()},
         naechte=naechte[:3],
         stunden=dict(zeit=[t.strftime("%Y-%m-%dT%H:%M") for t in H.index], vorschau=rec(H.kurve),
-                     unten=rec(H.unten), d2=rec(H.d2), arome=rec(H.arome)))
+                     unten=rec(H.unten), d2=rec(H.d2), arome=rec(H.arome),
+                     wolken=rec(H.cloud), wind=rec(H.wind)))
 
 
 def laufen():

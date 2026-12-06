@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frostvorschau Mollram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhig, sachlich, ein Werkzeug für die Frostnacht
+   IDEA: die Ablesetafel eines Thermometers in der Senke – eine Zahl pro Nacht, groß
+   PICTURE: Nachtkarten mit der korrigierten Tiefsttemperatur, darunter die Temperaturkurve
+   COLOUR and TYPE: Nachtblau, Marillenorange als Akzent, Frostblau für Minusgrade; Schibsted Grotesk
+   LAYOUT: eine Spalte am Handy, Karten nebeneinander ab Tablet */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#0f1622);--panel:light-dark(#ffffff,#182233);--ink:light-dark(#141a24,#e9edf3);--mute:light-dark(#5b6472,#9aa6b8);--line:light-dark(#dcd6cc,#2a3648);--apri:#f08a24;--frost:light-dark(#1f5fbf,#6fa8ff);--warn:light-dark(#b3261e,#ff7a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,5vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);font-size:15px;margin:0}
+.nights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{font-size:17px;margin:0;font-weight:600}
+.card .lead{color:var(--mute);font-size:13px}
+.big{font-size:clamp(44px,12vw,64px);font-weight:700;line-height:1;margin:10px 0 4px;white-space:nowrap}
+.neg{color:var(--frost)}
+.worst{font-size:16px}.worst b{white-space:nowrap}
+.tag{display:inline-block;background:var(--apri);color:#1b1208;font-size:13px;font-weight:600;border-radius:99px;padding:3px 10px;margin-top:8px}
+.cmp{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:14px;color:var(--mute);margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.cmp span:nth-child(even){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hrs{font-size:14px;margin-top:8px}
+.fig{position:relative;min-height:300px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-top:14px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.note{font-size:14px;color:var(--mute);max-width:70ch}
+.err{background:var(--panel);border:1px solid var(--warn);color:var(--warn);border-radius:12px;padding:12px 14px;margin-top:14px;display:none}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--apri);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h2.sec{font-size:20px;margin:30px 0 8px}.bad{color:var(--warn);font-weight:600}details{margin:14px 0}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}.scroll{overflow-x:auto}td{white-space:nowrap;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+</style>
+</head>
+<body>
+<main class="band">
+  <div class="row">
+    <div>
+      <h1>Frostvorschau Mollram</h1>
+      <p class="sub">Korrigiert für den unteren Sensor TL0189 · <span id="stand">lädt …</span></p>
+    </div>
+    <button id="reload" type="button">Aktualisieren</button>
+  </div>
+  <div class="err" id="err"></div>
+  <section class="nights" id="nights" aria-live="polite"></section>
+  <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Temperaturverlauf der nächsten Tage"></svg></div>
+  <div class="legend">
+    <span><i style="background:var(--apri)"></i>Vorschau korrigiert</span>
+    <span><i style="background:var(--frost);opacity:.35;height:10px"></i>Bereich bis ungünstiger Fall</span>
+    <span><i style="background:var(--mute)"></i>ICON-D2 unkorrigiert</span>
+  </div>
+  <h2 class="sec">Soll-Ist: die letzten Nächte</h2>
+  <p class="note">Gemessen am Sensor TL0189 gegen die Vorschau vom Vortag. Jede Nacht wurde mit einer Korrektur gerechnet, die diese Nacht beim Lernen nicht kannte – so, wie es im echten Betrieb gewesen wäre. <b id="simae"></b></p>
+  <div class="scroll"><table><thead><tr><th>Nacht</th><th>Gemessen</th><th>Vorschau</th><th>Abw.</th><th>ICON-D2</th><th>Abw.</th></tr></thead><tbody id="sollist"></tbody></table></div>
+  <h2 class="sec">Wie genau ist die Vorschau?</h2>
+  <p class="note">Mittlere Abweichung der Tiefsttemperatur, ehrlich geprüft an allen Nächten seit Jänner 2025:</p>
+  <div class="scroll"><table><thead><tr><th>Vorlauf</th><th>Frostnächte Vorschau</th><th>Frostnächte ICON-D2</th><th>März/April Vorschau</th><th>März/April ICON-D2</th></tr></thead><tbody id="acc"></tbody></table></div>
+  <p class="note">Der ungünstige Fall wird in etwa 19 von 20 Nächten nicht unterschritten. In klaren, windstillen Nächten (Strahlungsnacht) wird er tiefer angesetzt, weil die Modelle dann die Kaltluft in der Senke am stärksten unterschätzen. Plötzliche Temperaturstürze wie am 9.4.2026 kann keine Vorhersage sicher erfassen – die Frostwarnung von mySens bleibt die Absicherung.</p>
+  <details><summary>Frostnächte im Frühjahr im Rückblick</summary>
+  <div class="scroll"><table><thead><tr><th>Nacht</th><th>Gemessen</th><th>Vorschau</th><th>Abw.</th><th>ICON-D2</th><th>Abw.</th></tr></thead><tbody id="frostrows"></tbody></table></div></details>
+  <p class="note">Die Vorschau lernt täglich neu, sobald neue Sensordaten vorliegen. Daten: Wettermodelle ICON-D2, ICON-EU (DWD) und ECMWF über Open-Meteo.com. Stand der Korrektur: <span id="mver"></span>.</p>
+</main>
+<script>
+{
+const C=/*DATEN*/null;
+const LAT=C.lat,LON=C.lon;
+const MODELS={d2:"icon_d2",eu:"icon_eu",ec:"ecmwf_ifs025"};
+const $=id=>document.getElementById(id);
+const fmt=v=>(v<0?"−":v>0?"+":"")+Math.abs(v).toFixed(1).replace(".",",")+" °C";
+const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
+const dstr=s=>{const[y,m,d]=s.split("-");return `${+d}.${+m}.${y}`};
+const k1=v=>v.toFixed(1).replace(".",",");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let H=null;
+$("mver").textContent=dstr(C.stand)+", Sensordaten bis "+dstr(C.sensor_bis.slice(0,10));
+$("acc").innerHTML=[0,1,2].map(k=>{const L=C.vorlauf[k];return `<tr><td>${["Heute Nacht","Morgen","Übermorgen"][k]}</td><td>${k1(L.mae_frost)} °C</td><td>${k1(L.mae_frost_d2)} °C</td><td>${k1(L.mae_fj)} °C</td><td>${k1(L.mae_fj_d2)} °C</td></tr>`}).join("");
+const row=x=>{const D=new Date(x.n+"T12:00");const p=new Date(D);p.setDate(p.getDate()-1);const e=x.v-x.g,e2=x.d2-x.g;
+  return `<tr><td>${p.getDate()}./${D.getDate()}.${D.getMonth()+1}.${String(D.getFullYear()).slice(2)}</td><td class="${x.g<0?"neg":""}"><b>${fmt(x.g)}</b></td><td>${fmt(x.v)}</td><td class="${Math.abs(e)>2?"bad":""}">${(e>0?"+":"")+k1(e)}</td><td>${fmt(x.d2)}</td><td class="${Math.abs(e2)>2?"bad":""}">${(e2>0?"+":"")+k1(e2)}</td></tr>`};
+const mae=(a,k)=>a.length?a.reduce((s,x)=>s+Math.abs(x[k]-x.g),0)/a.length:NaN;
+const si=C.soll_ist.slice().reverse();
+$("sollist").innerHTML=si.map(row).join("")||'<tr><td colspan="6">Noch keine Nächte mit Sensordaten im letzten Monat.</td></tr>';
+$("simae").textContent=si.length?`Letzte ${si.length} Nächte: Vorschau im Schnitt ${k1(mae(si,"v"))} °C daneben, ICON-D2 ${k1(mae(si,"d2"))} °C.`:"";
+$("frostrows").innerHTML=C.frost.slice().reverse().map(row).join("");
+
+function lin(co,ic,f){let s=ic;for(const k in co){if(f[k]==null||isNaN(f[k]))return null;s+=co[k]*f[k]}return s}
+const doyF=d=>{const s=new Date(d.getFullYear(),0,0);const doy=Math.round((d-s)/864e5);return{s:Math.sin(2*Math.PI*doy/365),c:Math.cos(2*Math.PI*doy/365)}};
+const parse=t=>{const[a,b]=t.split("T");const[y,m,d]=a.split("-").map(Number);const[h,mi]=b.split(":").map(Number);return new Date(y,m-1,d,h,mi)};
+
+async function load(){
+  $("err").style.display="none";$("stand").textContent="lädt …";
+  const vars=["temperature_2m","dew_point_2m","cloud_cover","wind_speed_10m"].join(",");
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&hourly=${vars}&models=${Object.values(MODELS).join(",")}&timezone=Europe%2FVienna&past_days=1&forecast_days=4`;
+  try{
+    const r=await fetch(url);const j=await r.json();
+    if(!j.hourly)throw new Error(j.reason||"keine Daten");
+    H=j.hourly;compute();
+  }catch(e){$("err").style.display="block";$("err").textContent="Die Wettermodelle konnten nicht geladen werden ("+e.message+"). Bitte später auf „Aktualisieren“ tippen.";$("stand").textContent="nicht geladen"}
+}
+
+function series(key,m){return H[`${key}_${m}`]||[]}
+function compute(){
+  const times=H.time.map(parse),n=times.length,now=new Date();
+  const T={};for(const a in MODELS)T[a]=series("temperature_2m",MODELS[a]);
+  const cl=series("cloud_cover","icon_eu"),wi=series("wind_speed_10m","icon_eu"),tdS=series("dew_point_2m","icon_eu");
+  // stündliche Kurve
+  const hf=C.stuendlich,curve=[],d2=[];
+  for(let i=0;i<n;i++){
+    const t=times[i],hr=t.getHours(),night=(hr>=19||hr<=7)?1:0,dy=doyF(t);
+    const f={d2:T.d2[i]??T.eu[i],eu:T.eu[i],ec:T.ec[i],cloud:cl[i],wind:wi[i],
+      ccn:(100-cl[i])/100*Math.exp(-wi[i]/10)*night,hs:Math.sin(2*Math.PI*hr/24),hc:Math.cos(2*Math.PI*hr/24),s:dy.s,c:dy.c};
+    curve.push(lin(hf.coef,hf.intercept,f));d2.push(T.d2[i]??T.eu[i]);
+  }
+  const lo=curve.slice();
+  // Nächte: 18:00 Vortag bis 09:00
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const nights=[];
+  for(let k=0;k<4;k++){
+    const D=new Date(today);D.setDate(D.getDate()+k);
+    const a=new Date(D);a.setHours(-6);const b=new Date(D);b.setHours(9);
+    if(b<now)continue;
+    const idx=[];times.forEach((t,i)=>{if(t>=a&&t<=b)idx.push(i)});
+    const mn=key=>{const v=idx.map(i=>T[key][i]).filter(x=>x!=null);return v.length>=14?Math.min(...v):null};
+    const mean=arr=>{const v=idx.map(i=>arr[i]).filter(x=>x!=null);return v.length?v.reduce((x,y)=>x+y)/v.length:null};
+    const end=new Date(D);end.setHours(6);
+    const lead=Math.max(0,Math.min(2,Math.floor((end-now)/864e5)));
+    const L=C.vorlauf[lead],dy=doyF(D);
+    const tdv=idx.map(i=>tdS[i]).filter(x=>x!=null);
+    const f={d2:mn("d2")??mn("eu"),ec:mn("ec"),td:tdv.length?Math.min(...tdv):null,cloud:mean(cl),wind:mean(wi)};
+    f.clearcalm=(100-f.cloud)/100*Math.exp(-f.wind/10);f.s=dy.s;f.c=dy.c;
+    const p=lin(L.coef,L.intercept,f);if(p==null)continue;
+    const clear=f.clearcalm>L.klar_schwelle,q=clear?L.q05_klar:L.q05_sonst;
+    // Kurve in der Nacht an die Tiefsttemperatur angleichen
+    const cmin=Math.min(...idx.map(i=>curve[i]).filter(x=>x!=null));const delta=p-cmin;
+    idx.forEach((i,j)=>{const w=Math.min(1,(j+1)/3,(idx.length-j)/3);curve[i]+=delta*w;lo[i]=curve[i]+q*w});
+    const below=th=>idx.filter(i=>curve[i]!=null&&curve[i]<th).length;
+    nights.push({D,p,worst:p+q,clear,lead,d2:f.d2,ec:f.ec,h0:below(0),h1:below(-1),h2:below(-2)});
+  }
+  $("nights").innerHTML=nights.slice(0,3).map(x=>{
+    const prev=new Date(x.D);prev.setDate(prev.getDate()-1);
+    const lbl=`${WD[prev.getDay()]}/${WD[x.D.getDay()]} ${prev.getDate()}./${x.D.getDate()}.${x.D.getMonth()+1}.`;
+    const hrs=x.h0?`Etwa ${x.h0} Std. unter 0 °C`+(x.h1?`, ${x.h1} Std. unter −1 °C`:"")+(x.h2?`, ${x.h2} Std. unter −2 °C`:""):"Voraussichtlich nicht unter 0 °C";
+    return `<article class="card"><h2>Nacht ${lbl}</h2><div class="lead">${["heute Nacht","morgen","übermorgen"][x.lead]} · Tiefstwert unten</div>
+    <div class="big ${x.p<0?"neg":""}">${fmt(x.p)}</div>
+    <div class="worst">Ungünstiger Fall: <b class="${x.worst<0?"neg":""}">${fmt(x.worst)}</b></div>
+    ${x.clear?'<span class="tag">Strahlungsnacht – klar und windstill</span>':""}
+    <div class="hrs">${hrs}</div>
+    <div class="cmp"><span>ICON-D2 unkorrigiert</span><span>${fmt(x.d2)}</span><span>ECMWF unkorrigiert</span><span>${fmt(x.ec)}</span></div></article>`}).join("");
+  const st=new Date();$("stand").textContent=`Stand ${st.getDate()}.${st.getMonth()+1}. ${String(st.getHours()).padStart(2,"0")}:${String(st.getMinutes()).padStart(2,"0")} Uhr`;
+  window._plot={times,curve,lo,d2,now};draw();
+}
+
+const svg=$("chart");
+function draw(){
+  if(!window._plot)return;const{times,curve,lo,d2,now}=window._plot;
+  const W=svg.clientWidth,Hh=svg.clientHeight,pl=40,pr=12,pt=14,pb=28;
+  const t0=new Date(now);t0.setMinutes(0,0,0);t0.setHours(t0.getHours()-6);const t1=new Date(t0.getTime()+78*36e5);
+  const ix=times.map((t,i)=>i).filter(i=>times[i]>=t0&&times[i]<=t1&&curve[i]!=null);
+  if(!ix.length)return;
+  const vals=ix.flatMap(i=>[curve[i],lo[i],d2[i]]).filter(v=>v!=null);
+  let y0=Math.floor(Math.min(...vals,-1))-1,y1=Math.ceil(Math.max(...vals,1))+1;
+  const X=t=>pl+(t-t0)/(t1-t0)*(W-pl-pr),Y=v=>pt+(y1-v)/(y1-y0)*(Hh-pt-pb);
+  const path=a=>ix.filter(i=>a[i]!=null).map((i,k)=>(k?"L":"M")+X(times[i]).toFixed(1)+" "+Y(a[i]).toFixed(1)).join("");
+  const band=path(curve)+ix.slice().reverse().map(i=>"L"+X(times[i]).toFixed(1)+" "+Y(lo[i]).toFixed(1)).join("")+"Z";
+  let g="";const step=(y1-y0)>12?4:2;
+  for(let v=Math.ceil(y0/step)*step;v<=y1;v+=step)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" ${v===0?'stroke-width="2" stroke="var(--frost)"':""}/><text x="${pl-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${v}°</text>`;
+  for(let t=new Date(t0);t<=t1;t.setHours(t.getHours()+1)){
+    if(t.getHours()===0){g+=`<line x1="${X(t)}" x2="${X(t)}" y1="${pt}" y2="${Hh-pb}" stroke="var(--line)"/><text x="${X(t)+4}" y="${Hh-10}" font-size="12" fill="var(--mute)">${W<520?"":WD[t.getDay()]+" "}${t.getDate()}.${t.getMonth()+1}.</text>`}
+  }
+  g+=`<line x1="${X(now)}" x2="${X(now)}" y1="${pt}" y2="${Hh-pb}" stroke="var(--apri)" stroke-dasharray="3 3"/>`;
+  svg.innerHTML=g+`<path d="${band}" fill="var(--frost)" opacity=".18"/><path d="${path(d2)}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4"/><path d="${path(curve)}" fill="none" stroke="var(--apri)" stroke-width="3" stroke-linejoin="round"/>`;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+$("reload").addEventListener("click",load);
+load();setInterval(load,30*60*1000);
+}
+</script>
+</body>
+</html>

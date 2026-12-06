@@ -1,0 +1,38 @@
+name: Frostprognose aktualisieren
+on:
+  schedule:
+    - cron: "17 4 * * *"      # täglich ca. 05:17 / 06:17 Uhr österreichische Zeit
+  push:
+    paths: ["daten/**", "web/**", "frost/**"]   # neuer Sensor-Export hochgeladen -> sofort neu lernen
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: { group: frost, cancel-in-progress: false }
+jobs:
+  lernen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt
+      - run: python run.py
+        env:
+          OPEN_METEO_APIKEY: ${{ secrets.OPEN_METEO_APIKEY }}
+      - name: Archiv speichern
+        run: |
+          git config user.name "frostprognose-bot"
+          git config user.email "frostprognose-bot@users.noreply.github.com"
+          git add daten/archiv site
+          git diff --cached --quiet || git commit -m "Archiv und Korrektur aktualisiert [skip ci]"
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  veroeffentlichen:
+    needs: lernen
+    runs-on: ubuntu-latest
+    environment: { name: github-pages }
+    steps:
+      - uses: actions/deploy-pages@v4

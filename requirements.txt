@@ -1,4 +1,6 @@
 pandas==3.0.5
+numpy
 openpyxl
 scikit-learn==1.9.1
-numpy
+eccodes
+ecmwf-opendata

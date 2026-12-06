@@ -1,7 +1,7 @@
 name: Frostprognose aktualisieren
 on:
   schedule:
-    - cron: "17 4 * * *"      # täglich ca. 05:17 / 06:17 Uhr österreichische Zeit
+    - cron: "40 1,4,7,10,13,16,19,22 * * *"   # alle 3 Stunden, kurz nachdem neue Modellrechnungen da sind
   push:
     paths: ["daten/**", "web/**", "frost/**"]   # neuer Sensor-Export hochgeladen -> sofort neu lernen
   workflow_dispatch:
@@ -19,14 +19,12 @@ jobs:
         with: { python-version: "3.13" }
       - run: pip install -r requirements.txt
       - run: python run.py
-        env:
-          OPEN_METEO_APIKEY: ${{ secrets.OPEN_METEO_APIKEY }}
       - name: Archiv speichern
         run: |
           git config user.name "frostprognose-bot"
           git config user.email "frostprognose-bot@users.noreply.github.com"
-          git add daten/archiv site
-          git diff --cached --quiet || git commit -m "Archiv und Korrektur aktualisiert [skip ci]"
+          git add daten/sammlung daten/gitter_*.json site
+          git diff --cached --quiet || git commit -m "Vorschau aktualisiert [skip ci]"
           git push
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }

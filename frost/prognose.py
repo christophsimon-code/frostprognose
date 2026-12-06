@@ -1,0 +1,127 @@
+"""Aktuelle Vorschau berechnen (läuft alle 3 Stunden).
+
+1. Neueste Rechnungen von ICON-D2, ICON-EU, ECMWF, AROME und Ensemble holen
+2. Im eigenen Archiv daten/sammlung/ speichern (daraus lernt das System später)
+3. Mit der gelernten Korrektur (site/korrektur.json) die Vorschau rechnen
+4. site/vorschau.json schreiben – die Seite liest diese Datei
+"""
+import json, os
+from datetime import datetime
+import numpy as np, pandas as pd
+from . import quellen
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SAMMLUNG = os.path.join(ROOT, "daten", "sammlung")
+SITE = os.path.join(ROOT, "site")
+
+
+def speichern(daten):
+    for k, (start, df) in daten.items():
+        ordner = os.path.join(SAMMLUNG, k, f"{start:%Y-%m}")
+        os.makedirs(ordner, exist_ok=True)
+        df.round(2).to_csv(os.path.join(ordner, f"{start:%Y-%m-%dT%H}.csv"), index_label="zeit")
+
+
+def _lin(coef, intercept, f):
+    s = intercept
+    for k, c in coef.items():
+        v = f.get(k)
+        if v is None or not np.isfinite(v):
+            return None
+        s += c * v
+    return float(s)
+
+
+def _doy(t):
+    d = t.dayofyear
+    return np.sin(2 * np.pi * d / 365), np.cos(2 * np.pi * d / 365)
+
+
+def rechnen(daten, korr, jetzt=None):
+    jetzt = jetzt if jetzt is not None else pd.Timestamp.now(tz=quellen.TZ).tz_localize(None)
+    d2 = daten.get("d2", (None, pd.DataFrame()))[1]
+    eu = daten["eu"][1]
+    ec = daten["ec"][1]
+    arome = daten.get("arome", (None, pd.DataFrame()))[1]
+    ens = daten.get("ens", (None, pd.DataFrame()))[1]
+    zeiten = eu.index.union(ec.index)
+    zeiten = zeiten[(zeiten >= jetzt.floor("h") - pd.Timedelta(hours=6)) & (zeiten <= jetzt + pd.Timedelta(hours=72))]
+    H = pd.DataFrame(index=zeiten)
+    H["eu"] = eu.t2m.reindex(zeiten)
+    H["d2"] = d2.t2m.reindex(zeiten) if len(d2) else np.nan
+    H["d2"] = H.d2.fillna(H.eu)
+    H["ec"] = ec.t2m.reindex(zeiten)
+    H["cloud"] = eu.cloud.reindex(zeiten)
+    H["wind"] = eu.wind.reindex(zeiten)
+    H["td"] = eu.td.reindex(zeiten)
+    H["arome"] = arome.t2m.reindex(zeiten) if len(arome) else np.nan
+    H["ens10"] = ens.t2m_p10.reindex(zeiten) if len(ens) else np.nan
+
+    # stündliche Kurve
+    st = korr["stuendlich"]
+    kurve = []
+    for t, r in H.iterrows():
+        nacht = 1.0 if (t.hour >= 19 or t.hour <= 7) else 0.0
+        s, c = _doy(t)
+        f = dict(d2=r.d2, eu=r.eu, ec=r.ec, cloud=r.cloud, wind=r.wind,
+                 ccn=(100 - r.cloud) / 100 * np.exp(-r.wind / 10) * nacht,
+                 hs=np.sin(2 * np.pi * t.hour / 24), hc=np.cos(2 * np.pi * t.hour / 24), s=s, c=c)
+        kurve.append(_lin(st["coef"], st["intercept"], f))
+    H["kurve"] = pd.Series(kurve, index=H.index, dtype=float)
+    H["unten"] = H["kurve"]
+
+    naechte = []
+    for k in range(4):
+        D = jetzt.normalize() + pd.Timedelta(days=k)
+        a, b = D - pd.Timedelta(hours=6), D + pd.Timedelta(hours=9)
+        if b < jetzt:
+            continue
+        w = H[(H.index >= a) & (H.index <= b)]
+        if w.d2.count() < 14 or w.ec.count() < 14:
+            continue
+        vorlauf = int(max(0, min(2, (D + pd.Timedelta(hours=6) - jetzt).total_seconds() // 86400)))
+        L = korr["vorlauf"][str(vorlauf)] if str(vorlauf) in korr["vorlauf"] else korr["vorlauf"][vorlauf]
+        s, c = _doy(D)
+        f = dict(d2=w.d2.min(), ec=w.ec.min(), td=w.td.min(), cloud=w.cloud.mean(), wind=w.wind.mean(), s=s, c=c)
+        f["clearcalm"] = (100 - f["cloud"]) / 100 * np.exp(-f["wind"] / 10)
+        p = _lin(L["coef"], L["intercept"], f)
+        if p is None:
+            continue
+        klar = f["clearcalm"] > L["klar_schwelle"]
+        q = L["q05_klar"] if klar else L["q05_sonst"]
+        # Kurve in der Nacht an die vorhergesagte Tiefsttemperatur angleichen (weich an den Rändern)
+        delta = p - w.kurve.min()
+        n = len(w)
+        for j, t in enumerate(w.index):
+            g = min(1, (j + 1) / 3, (n - j) / 3)
+            H.loc[t, "kurve"] = H.loc[t, "kurve"] + delta * g
+            H.loc[t, "unten"] = H.loc[t, "kurve"] + q * g
+        w = H[(H.index >= a) & (H.index <= b)]
+        naechte.append(dict(
+            nacht=D.strftime("%Y-%m-%d"), vorlauf=vorlauf, tmin=round(p, 1), unguenstig=round(p + q, 1),
+            strahlung=bool(klar), d2=round(f["d2"], 1), ec=round(f["ec"], 1),
+            arome=None if w.arome.count() < 10 else round(w.arome.min(), 1),
+            ens10=None if w.ens10.count() < 10 else round(w.ens10.min(), 1),
+            unter0=int((w.kurve < 0).sum()), unter1=int((w.kurve < -1).sum()), unter2=int((w.kurve < -2).sum()),
+            ab0=next((t.strftime("%H:%M") for t, v in w.kurve.items() if v < 0), None)))
+    rec = lambda s: [None if not np.isfinite(v) else round(float(v), 1) for v in s]
+    return dict(
+        stand=jetzt.strftime("%Y-%m-%dT%H:%M"),
+        rechnungen={k: f"{v[0]:%Y-%m-%dT%H:%M}" for k, v in daten.items()},
+        naechte=naechte[:3],
+        stunden=dict(zeit=[t.strftime("%Y-%m-%dT%H:%M") for t in H.index], vorschau=rec(H.kurve),
+                     unten=rec(H.unten), d2=rec(H.d2), arome=rec(H.arome)))
+
+
+def laufen():
+    print("Wetterdaten holen …")
+    daten = quellen.alle()
+    if "eu" not in daten or "ec" not in daten:
+        raise SystemExit("ICON-EU oder ECMWF fehlt – Vorschau bleibt auf dem letzten Stand.")
+    speichern(daten)
+    korr = json.load(open(os.path.join(SITE, "korrektur.json"), encoding="utf-8"))
+    v = rechnen(daten, korr)
+    json.dump(v, open(os.path.join(SITE, "vorschau.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    for n in v["naechte"]:
+        print(f"  Nacht auf {n['nacht']}: {n['tmin']:+.1f} °C (ungünstig {n['unguenstig']:+.1f}), ICON-D2 {n['d2']:+.1f}")
+    return v

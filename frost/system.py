@@ -273,7 +273,11 @@ def seite_bauen(ergebnis, pruef):
     frost = []
     daten = dict(ergebnis, soll_ist=soll_ist, frost=frost, lat=LAT, lon=LON)
     vorlage = open(os.path.join(ROOT, "web", "vorlage.html"), encoding="utf-8").read()
+    import hashlib
+    roh = vorlage + json.dumps(daten, sort_keys=True, ensure_ascii=False)
+    daten["version"] = hashlib.sha1(roh.encode("utf-8")).hexdigest()[:12]
     html = vorlage.replace("/*DATEN*/null", json.dumps(daten, separators=(",", ":"), ensure_ascii=False))
     os.makedirs(os.path.join(ROOT, "site"), exist_ok=True)
     open(os.path.join(ROOT, "site", "index.html"), "w", encoding="utf-8").write(html)
+    open(os.path.join(ROOT, "site", "version.txt"), "w").write(daten["version"])
     json.dump(daten, open(os.path.join(ROOT, "site", "korrektur.json"), "w"), indent=1, ensure_ascii=False)

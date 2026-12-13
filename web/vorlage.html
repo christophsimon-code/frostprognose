@@ -197,8 +197,14 @@ function render(data){
 function drawAll(){for(const f of figs)chart(...f)}
 const ro=new ResizeObserver(drawAll);ro.observe($("over"));
 
+async function neueFassung(){
+  try{const r=await fetch("version.txt?"+Date.now(),{cache:"no-store"});
+    if(r.ok){const v=(await r.text()).trim();if(C&&C.version&&v&&v!==C.version&&!location.search.includes("v="+v)){location.replace(location.pathname+"?v="+v);return true}}}catch(e){}
+  return false;
+}
 async function load(){
   $("err").style.display="none";
+  if(await neueFassung())return;
   try{
     const r=await fetch("vorschau.json?"+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
     render(await r.json());
@@ -206,6 +212,9 @@ async function load(){
 }
 $("reload").addEventListener("click",load);
 load();setInterval(load,15*60*1000);
+let zuletzt=Date.now();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-zuletzt>60000){zuletzt=Date.now();load()}});
+window.addEventListener("pageshow",e=>{if(e.persisted)load()});
 }
 </script>
 </body>

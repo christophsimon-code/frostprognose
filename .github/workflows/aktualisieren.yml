@@ -23,7 +23,11 @@ jobs:
           git config user.email "frostprognose-bot@users.noreply.github.com"
           git add daten/sammlung daten/verlauf.csv daten/gitter_*.json site
           git diff --cached --quiet || git commit -m "Vorschau aktualisiert [skip ci]"
-          git push
+          for i in 1 2 3 4; do
+            git push && break
+            git pull --rebase -X theirs origin main || { git rebase --abort; git pull --no-rebase -X ours origin main; }
+            sleep $((i*5))
+          done
       - name: Seite veröffentlichen (Zweig gh-pages)
         run: |
           mkdir -p /tmp/seite && cp -r site/. /tmp/seite/ && touch /tmp/seite/.nojekyll

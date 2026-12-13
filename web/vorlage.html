@@ -33,7 +33,7 @@ h2.sec{font-size:20px;margin:30px 0 8px}
 .tag{display:inline-block;font-size:13px;font-weight:600;border-radius:99px;padding:3px 10px;margin-top:8px}
 .tag.on{background:var(--apri);color:#1b1208}.tag.off{border:1px solid var(--line2);color:var(--mute)}
 .why{font-size:13px;color:var(--mute);margin:4px 0 0}
-.fig{position:relative;height:300px;margin-top:10px}
+.fig{position:relative;height:340px;margin-top:10px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:6px}
 .legend i{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
@@ -47,6 +47,7 @@ details.mod{margin-top:8px;font-size:14px}details.mod summary{cursor:pointer;col
 button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer}
 button:focus-visible,summary:focus-visible{outline:3px solid var(--apri);outline-offset:2px}
 .scroll{overflow-x:auto}
+table.hours{font-size:13px}table.hours td,table.hours th{padding:5px 6px}
 table{border-collapse:collapse;width:100%;font-size:14px;background:var(--panel);border-radius:12px}
 td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mute);font-size:13px}
@@ -124,15 +125,19 @@ function chart(svg,a,b,opt){
   // Nachtschatten (19–7 Uhr) in der Übersicht
   if(!opt.detail){for(let t=new Date(a);t<=b;t=new Date(t.getTime()+36e5)){if(t.getHours()===19){const e=new Date(t.getTime()+12*36e5);g+=`<rect x="${X(t)}" y="${pt}" width="${Math.max(0,X(e>b?b:e)-X(t))}" height="${H-pt-pb}" fill="var(--frost)" opacity=".06"/>`}}}
   // waagrechtes Raster: 1 °C (Nacht) bzw. 1/2 °C je nach Spanne
-  const span=y1-y0,step=opt.detail?(span>16?2:1):(span>16?4:2),lab=opt.detail?(span>12?2:1):step;
-  for(let v=Math.ceil(y0/step)*step;v<=y1;v+=step){
-    const z=v===0;g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${z?"var(--frost)":"var(--line)"}" stroke-width="${z?2:1}"/>`;
-    if(v%lab===0)g+=`<text x="${pl-5}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="${z?"var(--frost)":"var(--mute)"}" font-weight="${z?600:400}">${sgn(v)}°</text>`}
+  // Raster in der Nachtansicht: Linie alle 0,5 °C, Beschriftung je nach Spanne alle 0,5 / 1 / 2 °C
+  const span=y1-y0,step=opt.detail?(span>12?1:0.5):(span>16?4:2),lab=opt.detail?(span>12?2:span>6?1:0.5):step;
+  for(let k=Math.ceil(y0/step);k*step<=y1;k++){
+    const v=k*step,z=v===0,whole=Math.abs(v-Math.round(v))<1e-9;
+    g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${z?"var(--frost)":"var(--line)"}" stroke-width="${z?2:1}" ${!z&&!whole?'stroke-dasharray="1 3"':""}/>`;
+    if(Math.abs(v/lab-Math.round(v/lab))<1e-9)g+=`<text x="${pl-5}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="${z?"var(--frost)":"var(--mute)"}" font-weight="${z?600:400}">${(v<0?"−":"")+String(Math.abs(v)).replace(".",",")}°</text>`}
   if(opt.detail){for(const v of[-1,-2])if(v>y0&&v<y1)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--frost)" stroke-dasharray="2 4" opacity=".6"/>`}
   // Zeitachse
-  const every=opt.detail?(W<380?3:2):(W<520?12:6);
+  const every=opt.detail?(W<380?2:W<560?2:1):(W<520?12:6);
   for(let t=new Date(a);t<=b;t=new Date(t.getTime()+36e5)){
-    const h=t.getHours();if(h%every)continue;const x=X(t);
+    const h=t.getHours();const x=X(t);
+    if(opt.detail&&h%every){g+=`<line x1="${x}" x2="${x}" y1="${H-pb}" y2="${H-pb+4}" stroke="var(--mute)"/>`;continue}
+    if(h%every)continue;
     g+=`<line x1="${x}" x2="${x}" y1="${pt}" y2="${H-pb}" stroke="var(--line)"/>`;
     const txt=opt.detail?`${h}`:(h===0?`${WD[t.getDay()]} ${t.getDate()}.`:`${h}`);
     g+=`<text x="${x}" y="${H-pb+15}" font-size="12" text-anchor="middle" fill="var(--mute)" font-weight="${!opt.detail&&h===0?600:400}">${txt}</text>`}
@@ -157,6 +162,12 @@ function chart(svg,a,b,opt){
   svg.innerHTML=g;
 }
 
+/* Tabelle mit jeder Stunde der Nacht (18–9 Uhr) */
+function stundentab(x){
+  const S=V.stunden,D=P(x.nacht),a=new Date(D);a.setHours(-6);const b=new Date(D);b.setHours(9);
+  const r=S.zeit.map((z,i)=>[P(z),i]).filter(([t])=>t>=a&&t<=b).map(([t,i])=>{const v=S.vorschau[i],u=S.unten[i],ar=S.arome[i];
+    return `<tr><td>${t.getHours()} Uhr</td><td class="${v<0?"neg":""}"><b>${v==null?"–":fmt(v)}</b></td><td>${u==null?"–":fmt(u)}</td><td>${ar==null?"–":fmt(ar)}</td><td>${S.wolken[i]==null?"–":Math.round(S.wolken[i])+" %"}</td><td>${S.wind[i]==null?"–":Math.round(S.wind[i])+" km/h"}</td></tr>`}).join("");
+  return `<table class="hours"><thead><tr><th>Uhrzeit</th><th>Vorschau</th><th>Ungünstig</th><th>AROME</th><th>Wolken</th><th>Wind</th></tr></thead><tbody>${r}</tbody></table>`}
 function render(data){
   V=data;
   const st=P(V.stand),alt=(Date.now()-st)/36e5;
@@ -175,6 +186,7 @@ function render(data){
     ${x.kalt?'<span class="tag on">Kalte Strahlungsnacht – Kaltluftsee, ungünstiger Fall tiefer angesetzt</span>':x.strahlung?'<span class="tag on">Strahlungsnacht – klar und windstill</span>':'<span class="tag off">Keine Strahlungsnacht</span>'}
     <p class="why">Wolken Ø ${x.wolken} %${wl}, Wind Ø ${k1(x.wind)} km/h – laut Vorhersage von ICON-EU für 18–9 Uhr.</p>
     <div class="fig"><svg id="f${n}" role="img" aria-label="Temperaturverlauf der Nacht"></svg></div>
+    <details class="mod"><summary>Stunde für Stunde</summary><div class="scroll">${stundentab(x)}</div></details>
     <details class="mod"><summary>Modelle unkorrigiert</summary><div class="cmp">${cmp}</div></details></article>`}).join("")||'<p class="note">Keine Vorschau vorhanden.</p>';
   figs.length=0;
   V.naechte.forEach((x,n)=>{const D=P(x.nacht),a=new Date(D);a.setHours(-6);const b=new Date(D);b.setHours(9);const s=$("f"+n);figs.push([s,a,b,{detail:true}]);ro.observe(s)});

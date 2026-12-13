@@ -1,7 +1,7 @@
 name: Frostprognose aktualisieren
 on:
   schedule:
-    - cron: "40 1,4,7,10,13,16,19,22 * * *"   # alle 3 Stunden, kurz nachdem neue Modellrechnungen da sind
+    - cron: "25 * * * *"   # jede Stunde – neue Modellrechnungen werden so spätestens nach 1 Stunde übernommen
   push:
     paths: ["daten/**", "web/**", "frost/**"]   # neuer Sensor-Export hochgeladen -> sofort neu lernen
   workflow_dispatch:

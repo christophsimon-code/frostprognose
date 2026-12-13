@@ -89,8 +89,11 @@ def rechnen(daten, korr, jetzt=None):
         if p is None:
             continue
         klar = f["clearcalm"] > L["klar_schwelle"]
-        qm = L.get("q05_monat", {}).get(str(D.month)) or L.get("q05_monat", {}).get(D.month)
-        q = (qm["klar"] if klar else qm["sonst"]) if qm else (L["q05_klar"] if klar else L["q05_sonst"])
+        ql = L.get("q05_lage")
+        if ql:
+            q = ql["klar_kalt"] if (klar and p < L["kalt_schwelle"]) else ql["klar"] if klar else ql["sonst"]
+        else:
+            q = L["q05_klar"] if klar else L["q05_sonst"]
         # Kurve in der Nacht an die vorhergesagte Tiefsttemperatur angleichen (weich an den Rändern)
         delta = p - w.kurve.min()
         n = len(w)
@@ -101,7 +104,7 @@ def rechnen(daten, korr, jetzt=None):
         w = H[(H.index >= a) & (H.index <= b)]
         naechte.append(dict(
             nacht=D.strftime("%Y-%m-%d"), vorlauf=vorlauf, tmin=round(p, 1), unguenstig=round(p + q, 1),
-            strahlung=bool(klar), d2=round(f["d2"], 1), ec=round(f["ec"], 1),
+            strahlung=bool(klar), kalt=bool(klar and p < L.get("kalt_schwelle", -99)), d2=round(f["d2"], 1), ec=round(f["ec"], 1),
             arome=None if w.arome.count() < 10 else round(w.arome.min(), 1),
             ens10=None if w.ens10.count() < 10 else round(w.ens10.min(), 1),
             unter0=int((w.kurve < 0).sum()), unter1=int((w.kurve < -1).sum()), unter2=int((w.kurve < -2).sum()),

@@ -172,7 +172,7 @@ function render(data){
     <div class="big ${x.tmin<0?"neg":""}">${fmt(x.tmin)}</div>
     <div class="worst">Ungünstiger Fall: <b class="${x.unguenstig<0?"neg":""}">${fmt(x.unguenstig)}</b></div>
     <dl class="facts"><dt>Unter 0 °C</dt><dd>${esc(frost)}</dd><dt>Tiefster Wert</dt><dd>gegen ${esc(uhr(x.tmin_zeit))}</dd><dt>Unter −1 / −2 °C</dt><dd>${x.unter1} / ${x.unter2} Std.</dd></dl>
-    ${x.strahlung?'<span class="tag on">Strahlungsnacht – klar und windstill</span>':'<span class="tag off">Keine Strahlungsnacht</span>'}
+    ${x.kalt?'<span class="tag on">Kalte Strahlungsnacht – Kaltluftsee, ungünstiger Fall tiefer angesetzt</span>':x.strahlung?'<span class="tag on">Strahlungsnacht – klar und windstill</span>':'<span class="tag off">Keine Strahlungsnacht</span>'}
     <p class="why">Wolken Ø ${x.wolken} %${wl}, Wind Ø ${k1(x.wind)} km/h – laut Vorhersage von ICON-EU für 18–9 Uhr.</p>
     <div class="fig"><svg id="f${n}" role="img" aria-label="Temperaturverlauf der Nacht"></svg></div>
     <details class="mod"><summary>Modelle unkorrigiert</summary><div class="cmp">${cmp}</div></details></article>`}).join("")||'<p class="note">Keine Vorschau vorhanden.</p>';

@@ -52,6 +52,8 @@ table{border-collapse:collapse;width:100%;font-size:14px;background:var(--panel)
 td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mute);font-size:13px}
 .bad{color:var(--warn);font-weight:600}
+.kurz{margin-top:10px}.kmin{font-size:17px;margin:8px 0 2px}.kmin b{font-size:26px}
+.kurz summary{cursor:pointer;margin-top:8px;font-size:14px;font-weight:600}
 svg text{font-family:inherit}
 </style>
 </head>
@@ -73,6 +75,18 @@ svg text{font-family:inherit}
     <span><i style="background:var(--frost);height:2px"></i>0 °C</span>
   </div>
 
+  <section id="kurz" hidden>
+  <h2 class="sec">Kurzfrist: die nächsten 3 Stunden</h2>
+  <div class="card kurz">
+    <p class="lead">GeoSphere Nowcast, 1-km-Gitter, alle 15 Minuten neu · <span id="kstand"></span></p>
+    <p class="kmin" id="kmin"></p>
+    <p class="why"><b>Noch ungeprüft.</b> Rohwerte für das 1-km-Feld, nicht für die Senke am TL0189. In klaren, ruhigen Nächten ist es dort meist kälter. Getrennt von der geprüften Vorschau oben; wird bis zur Blüte gegen den Sensor geprüft.</p>
+    <details><summary>Alle 15 Minuten</summary>
+    <div class="scroll"><table class="hours"><thead><tr><th>Uhrzeit</th><th>°C</th><th>Taupkt.</th><th>Wind km/h</th><th>Regen mm</th></tr></thead><tbody id="ktab"></tbody></table></div>
+    </details>
+  </div>
+  </section>
+
   <h2 class="sec">Verlauf der nächsten Tage</h2>
   <div class="over"><svg id="over" role="img" aria-label="Temperaturverlauf der nächsten drei Tage"></svg></div>
 
@@ -81,7 +95,7 @@ svg text{font-family:inherit}
   <div class="scroll"><table><thead><tr><th>Nacht</th><th>Gemessen</th><th>Vorschau</th><th>Abw.</th><th>Ungünstig</th><th>AROME</th><th>ICON-D2</th></tr></thead><tbody id="sollist"></tbody></table></div>
 
   <p class="note" style="margin-top:22px">Der ungünstige Fall wird in etwa 19 von 20 Nächten nicht unterschritten. Plötzliche Temperaturstürze wie am 9.4.2026 kann keine Vorhersage sicher erfassen – die Frostwarnung von mySens bleibt die Absicherung.</p>
-  <p class="note">Wird alle 3 Stunden neu berechnet. Daten: Deutscher Wetterdienst (ICON-D2, ICON-EU), ECMWF (IFS, CC BY 4.0), GeoSphere Austria (AROME 1 km und Ensemble, CC BY 4.0). Korrektur gelernt mit Sensordaten bis <span id="mver"></span>.</p>
+  <p class="note">Wird jede Stunde neu berechnet, die Kurzfrist alle 15 Minuten. Daten: Deutscher Wetterdienst (ICON-D2, ICON-EU), ECMWF (IFS, CC BY 4.0), GeoSphere Austria (AROME 1 km, Ensemble und Nowcast, CC BY 4.0). Korrektur gelernt mit Sensordaten bis <span id="mver"></span>.</p>
 </main>
 <script>
 {
@@ -197,6 +211,22 @@ function render(data){
 function drawAll(){for(const f of figs)chart(...f)}
 const ro=new ResizeObserver(drawAll);ro.observe($("over"));
 
+async function kurzfrist(){
+  try{
+    const u="https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nowcast-v1-15min-1km?parameters=t2m,td,rh2m,ff,rr&lat_lon=47.764144,16.093881&output_format=geojson";
+    const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw 0;
+    const j=await r.json();const p=j.features[0].properties.parameters;const ts=j.timestamps.map(t=>new Date(t));
+    const v=k=>p[k]?p[k].data:[];const T=v("t2m"),D=v("td"),H=v("rh2m"),F=v("ff"),R=v("rr");
+    let m=-1;const ab0=Date.now()-15*60000;T.forEach((t,i)=>{if(t!=null&&ts[i].getTime()>=ab0&&(m<0||t<T[m]))m=i});if(m<0)throw 0;
+    const z=d=>hh(d);
+    $("kstand").textContent="Rechnung "+z(new Date(j.reference_time))+" Uhr";
+    $("kmin").innerHTML=`Tiefster Wert: <b class="${T[m]<0?"neg":""}">${fmt(T[m])}</b> um ${z(ts[m])} Uhr`;
+    const n=x=>x==null?"–":k1(x);
+    const ab=Date.now()-15*60000;
+    $("ktab").innerHTML=ts.map((d,i)=>d.getTime()<ab?"":`<tr><td>${z(d)}</td><td class="${T[i]<0?"neg":""}">${n(T[i])}</td><td>${n(D[i])}</td><td>${F[i]==null?"–":Math.round(F[i]*3.6)}</td><td>${R[i]==null?"–":k1(R[i])}</td></tr>`).join("");
+    $("kurz").hidden=false;
+  }catch(e){console.warn("Kurzfrist:",e);if($("kurz").hidden)setTimeout(kurzfrist,60000)}
+}
 async function neueFassung(){
   try{const r=await fetch("version.txt?"+Date.now(),{cache:"no-store"});
     if(r.ok){const v=(await r.text()).trim();if(C&&C.version&&v&&v!==C.version&&!location.search.includes("v="+v)){location.replace(location.pathname+"?v="+v);return true}}}catch(e){}
@@ -208,6 +238,7 @@ async function load(){
   try{
     const r=await fetch("vorschau.json?"+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
     render(await r.json());
+    kurzfrist();
   }catch(e){$("err").style.display="block";$("err").textContent="Die Vorschau konnte nicht geladen werden ("+e.message+"). Bitte später auf „Aktualisieren“ tippen."}
 }
 $("reload").addEventListener("click",load);

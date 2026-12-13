@@ -144,7 +144,8 @@ def geosphere(datensatz="nwp-v2-1h-1km", parameter="2t,2r,tcc,10u,10v"):
 def alle():
     """Alle Quellen holen; eine ausgefallene Quelle stoppt die anderen nicht."""
     jobs = {"d2": lambda: dwd("icon-d2", 48), "eu": lambda: dwd("icon-eu", 72), "ec": lambda: ecmwf(72),
-            "arome": lambda: geosphere(), "ens": lambda: geosphere("ensemble-v2-1h-1km", "2t_p10,2t_p50,2t_p90")}
+            "arome": lambda: geosphere(), "ens": lambda: geosphere("ensemble-v2-1h-1km", "2t_p10,2t_p50,2t_p90"),
+            "nowcast": lambda: geosphere("nowcast-v1-15min-1km", "t2m,td,rh2m,ff,rr")}
     out = {}
     for k, f in jobs.items():
         try:

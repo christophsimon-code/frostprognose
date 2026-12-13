@@ -76,8 +76,8 @@ svg text{font-family:inherit}
   <div class="over"><svg id="over" role="img" aria-label="Temperaturverlauf der nächsten drei Tage"></svg></div>
 
   <h2 class="sec">Soll-Ist: die letzten 7 Nächte</h2>
-  <p class="note">Tiefstwert gemessen am TL0189 gegen die Vorschau vom Vortag. <b id="simae"></b></p>
-  <div class="scroll"><table><thead><tr><th>Nacht</th><th>Gemessen</th><th>Vorschau</th><th>Abw.</th><th>ICON-D2</th><th>Abw.</th></tr></thead><tbody id="sollist"></tbody></table></div>
+  <p class="note">Tiefstwert gemessen am TL0189 gegen die Vorschau, die am Abend davor (18 Uhr) hier stand. Abw. + = Vorschau war zu warm. Rot: mehr als 2 °C daneben oder kälter als der ungünstige Fall. <b id="simae"></b></p>
+  <div class="scroll"><table><thead><tr><th>Nacht</th><th>Gemessen</th><th>Vorschau</th><th>Abw.</th><th>Ungünstig</th><th>AROME</th><th>ICON-D2</th></tr></thead><tbody id="sollist"></tbody></table></div>
 
   <p class="note" style="margin-top:22px">Der ungünstige Fall wird in etwa 19 von 20 Nächten nicht unterschritten. Plötzliche Temperaturstürze wie am 9.4.2026 kann keine Vorhersage sicher erfassen – die Frostwarnung von mySens bleibt die Absicherung.</p>
   <p class="note">Wird alle 3 Stunden neu berechnet. Daten: Deutscher Wetterdienst (ICON-D2, ICON-EU), ECMWF (IFS, CC BY 4.0), GeoSphere Austria (AROME 1 km und Ensemble, CC BY 4.0). Korrektur gelernt mit Sensordaten bis <span id="mver"></span>.</p>
@@ -100,10 +100,10 @@ $("mver").textContent=(([y,m,d])=>`${+d}.${+m}.${y}`)(C.sensor_bis.slice(0,10).s
 /* Soll-Ist, letzte 7 Nächte */
 {
   const si=C.soll_ist.slice().reverse();
-  const row=x=>{const D=P(x.n),p=new Date(D);p.setDate(p.getDate()-1);const e=x.v-x.g,e2=x.d2-x.g;
-    return `<tr><td>${WD[p.getDay()]}/${WD[D.getDay()]} ${p.getDate()}./${D.getDate()}.${D.getMonth()+1}.</td><td class="${x.g<0?"neg":""}"><b>${fmt(x.g)}</b></td><td>${fmt(x.v)}</td><td class="${Math.abs(e)>2?"bad":""}">${(e>0?"+":"")+k1(e)}</td><td>${fmt(x.d2)}</td><td class="${Math.abs(e2)>2?"bad":""}">${(e2>0?"+":"")+k1(e2)}</td></tr>`};
+  const row=x=>{const D=P(x.n),p=new Date(D);p.setDate(p.getDate()-1);const e=x.v-x.g,below=x.u!=null&&x.g<x.u;
+    return `<tr><td>${WD[p.getDay()]}/${WD[D.getDay()]} ${p.getDate()}./${D.getDate()}.${D.getMonth()+1}.</td><td class="${below?"bad":x.g<0?"neg":""}"><b>${fmt(x.g)}</b></td><td>${fmt(x.v)}</td><td class="${Math.abs(e)>2?"bad":""}">${(e>0?"+":"")+k1(e)}</td><td>${x.u==null?"–":fmt(x.u)}</td><td>${x.ar==null?"–":fmt(x.ar)}</td><td>${fmt(x.d2)}</td></tr>`};
   const mae=k=>si.reduce((s,x)=>s+Math.abs(x[k]-x.g),0)/si.length;
-  $("sollist").innerHTML=si.map(row).join("")||'<tr><td colspan="6">Keine Messwerte der letzten Tage – bitte neuen mySens-Export hochladen.</td></tr>';
+  $("sollist").innerHTML=si.map(row).join("")||'<tr><td colspan="7">Keine Messwerte der letzten Tage – bitte neuen mySens-Export hochladen.</td></tr>';
   $("simae").textContent=si.length?`Im Schnitt: Vorschau ${k1(mae("v"))} °C daneben, ICON-D2 ${k1(mae("d2"))} °C.`:"";
 }
 

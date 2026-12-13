@@ -204,6 +204,7 @@ def lernen():
             "n": int(len(y))}
         pruef[v] = pd.DataFrame({"gemessen": y, "vorschau": p, "d2": X.d2, "ec": X.ec})
     ergebnis["stuendlich"] = stuendlich_lernen(A, ref)
+    pruef["gemessen"] = y_all
     return ergebnis, pruef
 
 
@@ -229,15 +230,31 @@ def stuendlich_lernen(A, ref):
 
 
 # ---------------------------------------------------------------- Seite bauen
+def soll_ist_tabelle(pruef, tage=7):
+    """Gemessener Tiefstwert gegen die Vorschau, die am Abend davor (bis 18 Uhr) auf der Seite stand.
+    Für Nächte vor dem Start der Seite (6.12.2026) wird die nachgerechnete Vortagesvorschau verwendet."""
+    y = pruef["gemessen"].sort_index()
+    y = y[y.index > y.index.max() - pd.Timedelta(days=tage)]
+    pfad = os.path.join(DATEN, "verlauf.csv")
+    V = pd.read_csv(pfad, parse_dates=["stand", "nacht"]) if os.path.exists(pfad) else pd.DataFrame(columns=["stand", "nacht"])
+    p1 = pruef[1]
+    zeilen = []
+    for n, g in y.items():
+        f = V[(V.nacht == n) & (V.stand <= n - pd.Timedelta(hours=6))].sort_values("stand")
+        if len(f):
+            r = f.iloc[-1]
+            zeilen.append({"n": n.strftime("%Y-%m-%d"), "g": round(g, 1), "v": round(float(r.tmin), 1), "u": round(float(r.unguenstig), 1),
+                           "d2": round(float(r.d2), 1), "ar": None if pd.isna(r.arome) else round(float(r.arome), 1), "live": True})
+        elif n in p1.index and not p1.loc[n].isna().any():
+            r = p1.loc[n]
+            zeilen.append({"n": n.strftime("%Y-%m-%d"), "g": round(g, 1), "v": round(r.vorschau, 1), "u": None,
+                           "d2": round(r.d2, 1), "ar": None, "live": False})
+    return zeilen
+
+
 def seite_bauen(ergebnis, pruef):
-    p1 = pruef[1].dropna().sort_index()
-    letzte = p1[p1.index > p1.index.max() - pd.Timedelta(days=7)]
-    soll_ist = [{"n": i.strftime("%Y-%m-%d"), "g": round(r.gemessen, 1), "v": round(r.vorschau, 1),
-                 "d2": round(r.d2, 1), "ec": round(r.ec, 1)} for i, r in letzte.iterrows()]
-    # alle Frühjahrs-Frostnächte für die Tabelle "Frostnächte im Rückblick"
-    fr = p1[p1.index.month.isin([3, 4, 5]) & (p1.gemessen < 0)]
-    frost = [{"n": i.strftime("%Y-%m-%d"), "g": round(r.gemessen, 1), "v": round(r.vorschau, 1),
-              "d2": round(r.d2, 1), "ec": round(r.ec, 1)} for i, r in fr.iterrows()]
+    soll_ist = soll_ist_tabelle(pruef)
+    frost = []
     daten = dict(ergebnis, soll_ist=soll_ist, frost=frost, lat=LAT, lon=LON)
     vorlage = open(os.path.join(ROOT, "web", "vorlage.html"), encoding="utf-8").read()
     html = vorlage.replace("/*DATEN*/null", json.dumps(daten, separators=(",", ":"), ensure_ascii=False))

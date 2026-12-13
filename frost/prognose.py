@@ -128,6 +128,17 @@ def laufen():
     korr = json.load(open(os.path.join(SITE, "korrektur.json"), encoding="utf-8"))
     v = rechnen(daten, korr)
     json.dump(v, open(os.path.join(SITE, "vorschau.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    verlauf_speichern(v)
     for n in v["naechte"]:
         print(f"  Nacht auf {n['nacht']}: {n['tmin']:+.1f} °C (ungünstig {n['unguenstig']:+.1f}), ICON-D2 {n['d2']:+.1f}")
     return v
+
+
+VERLAUF = os.path.join(ROOT, "daten", "verlauf.csv")
+SPALTEN = ["stand", "nacht", "vorlauf", "tmin", "unguenstig", "d2", "ec", "arome", "ens10", "strahlung", "wolken", "wind"]
+
+
+def verlauf_speichern(v):
+    """Jede ausgegebene Vorschau festhalten – daraus entsteht der echte Soll-Ist-Vergleich."""
+    neu = pd.DataFrame([dict(stand=v["stand"], **{k: n.get(k) for k in SPALTEN[1:]}) for n in v["naechte"]], columns=SPALTEN)
+    neu.to_csv(VERLAUF, mode="a", header=not os.path.exists(VERLAUF), index=False)

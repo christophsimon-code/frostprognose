@@ -89,7 +89,8 @@ def rechnen(daten, korr, jetzt=None):
         if p is None:
             continue
         klar = f["clearcalm"] > L["klar_schwelle"]
-        q = L["q05_klar"] if klar else L["q05_sonst"]
+        qm = L.get("q05_monat", {}).get(str(D.month)) or L.get("q05_monat", {}).get(D.month)
+        q = (qm["klar"] if klar else qm["sonst"]) if qm else (L["q05_klar"] if klar else L["q05_sonst"])
         # Kurve in der Nacht an die vorhergesagte Tiefsttemperatur angleichen (weich an den Rändern)
         delta = p - w.kurve.min()
         n = len(w)

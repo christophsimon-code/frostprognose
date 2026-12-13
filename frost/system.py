@@ -201,11 +201,28 @@ def lernen():
             "q05_klar": float(np.quantile(res[klar], 0.05)), "q05_sonst": float(np.quantile(res[~klar], 0.05)),
             "mae_fj": float(res[fj].abs().mean()), "mae_fj_d2": float((X.d2 - y)[fj].abs().mean()),
             "mae_frost": float(res[frost].abs().mean()), "mae_frost_d2": float((X.d2 - y)[frost].abs().mean()),
-            "n": int(len(y))}
+            "n": int(len(y)),
+            "q05_monat": abschlag_je_monat(res, klar)}
         pruef[v] = pd.DataFrame({"gemessen": y, "vorschau": p, "d2": X.d2, "ec": X.ec})
     ergebnis["stuendlich"] = stuendlich_lernen(A, ref)
     pruef["gemessen"] = y_all
     return ergebnis, pruef
+
+
+def abschlag_je_monat(res, klar):
+    """Ungünstiger Fall je Monat: 5-%-Wert der Prüffehler aus diesem und den Nachbarmonaten,
+    getrennt nach Strahlungsnacht/sonst. Nie milder als der Wert über das ganze Jahr."""
+    out = {}
+    ges = {True: float(np.quantile(res[klar], 0.05)), False: float(np.quantile(res[~klar], 0.05))}
+    for m in range(1, 13):
+        nb = [(m - 2) % 12 + 1, m, m % 12 + 1]
+        sel = res.index.month.isin(nb)
+        q = {}
+        for k in (True, False):
+            r = res[sel & (klar == k)]
+            q[k] = min(ges[k], float(np.quantile(r, 0.05))) if len(r) >= 15 else ges[k]
+        out[m] = {"klar": q[True], "sonst": q[False]}
+    return out
 
 
 def stuendlich_lernen(A, ref):

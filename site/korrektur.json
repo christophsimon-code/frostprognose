@@ -92,7 +92,7 @@
    }
   }
  },
- "stand": "2026-12-17",
+ "stand": "2026-12-18",
  "sensor_bis": "2026-12-13 18:40",
  "naechte": 460,
  "stuendlich": {
@@ -181,5 +181,5 @@
  "frost": [],
  "lat": 47.764144,
  "lon": 16.093881,
- "version": "4c76ac34a16d"
+ "version": "701b28b86c7d"
 }

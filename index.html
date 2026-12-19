@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frostvorschau Mollram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhig, sachlich, ein Werkzeug für die Frostnacht
+   IDEA: die Ablesetafel eines Thermometers in der Senke – eine Zahl pro Nacht, darunter der Nachtverlauf
+   PICTURE: je Nacht eine Detailkurve 18–9 Uhr mit Frostbeginn und Tiefstwert, Wolken und Wind darunter
+   COLOUR and TYPE: Nachtblau, Marillenorange als Akzent, Frostblau für Minusgrade; Schibsted Grotesk
+   LAYOUT: eine Spalte am Handy, Karten nebeneinander ab breiten Bildschirmen */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#0f1622);--panel:light-dark(#ffffff,#182233);--ink:light-dark(#141a24,#e9edf3);--mute:light-dark(#5b6472,#9aa6b8);--line:light-dark(#e4dfd6,#26324a);--line2:light-dark(#cfc8bc,#34425c);--apri:#f08a24;--frost:light-dark(#1f5fbf,#6fa8ff);--warn:light-dark(#b3261e,#ff7a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,40px) max(4vw,12px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,5vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2.sec{font-size:20px;margin:30px 0 8px}
+.sub{color:var(--mute);font-size:15px;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.nights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 12px}
+.card h3{font-size:17px;margin:0;font-weight:600}
+.lead{color:var(--mute);font-size:13px}
+.big{font-size:clamp(44px,12vw,60px);font-weight:700;line-height:1;margin:10px 0 4px;white-space:nowrap}
+.neg{color:var(--frost)}
+.worst b{white-space:nowrap}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px;margin:12px 0 4px}
+.facts dt{color:var(--mute)}.facts dd{margin:0;font-weight:600}
+.tag{display:inline-block;font-size:13px;font-weight:600;border-radius:99px;padding:3px 10px;margin-top:8px}
+.tag.on{background:var(--apri);color:#1b1208}.tag.off{border:1px solid var(--line2);color:var(--mute)}
+.why{font-size:13px;color:var(--mute);margin:4px 0 0}
+.fig{position:relative;height:340px;margin-top:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+details.mod{margin-top:8px;font-size:14px}details.mod summary{cursor:pointer;color:var(--mute);min-height:40px;display:flex;align-items:center}
+.cmp{display:grid;grid-template-columns:1fr auto;gap:2px 12px;color:var(--mute)}
+.cmp span:nth-child(even){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.over{position:relative;height:280px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-top:10px}
+.over>svg{position:absolute;inset:0;width:100%;height:100%}
+.note{font-size:14px;color:var(--mute);max-width:70ch}
+.err{background:var(--panel);border:1px solid var(--warn);color:var(--warn);border-radius:12px;padding:12px 14px;margin-top:14px;display:none}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--apri);outline-offset:2px}
+.scroll{overflow-x:auto}
+table.hours{font-size:13px}table.hours td,table.hours th{padding:5px 6px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--panel);border-radius:12px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mute);font-size:13px}
+.bad{color:var(--warn);font-weight:600}
+.kurz{margin-top:10px}.kmin{font-size:17px;margin:8px 0 2px}.kmin b{font-size:26px}
+.kurz summary{cursor:pointer;margin-top:8px;font-size:14px;font-weight:600}
+svg text{font-family:inherit}
+</style>
+</head>
+<body>
+<main class="band">
+  <div class="row">
+    <div>
+      <h1>Frostvorschau Mollram</h1>
+      <p class="sub">Unterer Sensor TL0189 · <span id="stand">lädt …</span></p>
+    </div>
+    <button id="reload" type="button">Aktualisieren</button>
+  </div>
+  <div class="err" id="err"></div>
+  <section class="nights" id="nights" aria-live="polite"></section>
+  <div class="legend">
+    <span><i style="background:var(--apri)"></i>Vorschau</span>
+    <span><i style="background:var(--frost);opacity:.3;height:10px"></i>bis ungünstiger Fall</span>
+    <span><i style="background:var(--mute)"></i>ICON-D2 unkorrigiert</span>
+    <span><i style="background:var(--frost);height:2px"></i>0 °C</span>
+  </div>
+
+  <section id="kurz" hidden>
+  <h2 class="sec">Kurzfrist: die nächsten 3 Stunden</h2>
+  <div class="card kurz">
+    <p class="lead">GeoSphere Nowcast, 1-km-Gitter, alle 15 Minuten neu · <span id="kstand"></span></p>
+    <p class="kmin" id="kmin"></p>
+    <p class="why"><b>Noch ungeprüft.</b> Rohwerte für das 1-km-Feld, nicht für die Senke am TL0189. In klaren, ruhigen Nächten ist es dort meist kälter. Getrennt von der geprüften Vorschau oben; wird bis zur Blüte gegen den Sensor geprüft.</p>
+    <details><summary>Alle 15 Minuten</summary>
+    <div class="scroll"><table class="hours"><thead><tr><th>Uhrzeit</th><th>°C</th><th>Taupkt.</th><th>Wind km/h</th><th>Regen mm</th></tr></thead><tbody id="ktab"></tbody></table></div>
+    </details>
+  </div>
+  </section>
+
+  <h2 class="sec">Verlauf der nächsten Tage</h2>
+  <div class="over"><svg id="over" role="img" aria-label="Temperaturverlauf der nächsten drei Tage"></svg></div>
+
+  <h2 class="sec">Soll-Ist: die letzten 7 Nächte</h2>
+  <p class="note">Tiefstwert gemessen am TL0189 gegen die Vorschau, die am Abend davor (18 Uhr) hier stand. Abw. + = Vorschau war zu warm. Rot: mehr als 2 °C daneben oder kälter als der ungünstige Fall. <b id="simae"></b></p>
+  <div class="scroll"><table><thead><tr><th>Nacht</th><th>Gemessen</th><th>Vorschau</th><th>Abw.</th><th>Ungünstig</th><th>AROME</th><th>ICON-D2</th></tr></thead><tbody id="sollist"></tbody></table></div>
+
+  <p class="note" style="margin-top:22px">Der ungünstige Fall wird in etwa 19 von 20 Nächten nicht unterschritten. Plötzliche Temperaturstürze wie am 9.4.2026 kann keine Vorhersage sicher erfassen – die Frostwarnung von mySens bleibt die Absicherung.</p>
+  <p class="note">Wird jede Stunde neu berechnet, die Kurzfrist alle 15 Minuten. Daten: Deutscher Wetterdienst (ICON-D2, ICON-EU), ECMWF (IFS, CC BY 4.0), GeoSphere Austria (AROME 1 km, Ensemble und Nowcast, CC BY 4.0). Korrektur gelernt mit Sensordaten bis <span id="mver"></span>.</p>
+</main>
+<script>
+{
+const C={"merkmale":["d2","ec","td","cloud","wind","clearcalm","s","c"],"vorlauf":{"0":{"coef":{"d2":0.8200634377388056,"ec":0.21118433528629693,"td":0.0009092284718521603,"cloud":-0.0032108156529745613,"wind":0.06526029146705108,"clearcalm":-2.344304148006098,"s":0.32346238587535364,"c":0.37895740377482345},"intercept":-0.7161845933748419,"klar_schwelle":0.25522516001731593,"q05_klar":-1.860730837646103,"q05_sonst":-1.6850329216395745,"mae_fj":0.80239368743773,"mae_fj_d2":0.8018867924528302,"mae_frost":0.6179536093447282,"mae_frost_d2":0.764,"n":450,"kalt_schwelle":-2.0,"q05_lage":{"klar_kalt":-3.606547288758575,"klar":-1.803695881809363,"sonst":-1.803695881809363}},"1":{"coef":{"d2":0.7005748550747383,"ec":0.3409987434350439,"td":-0.013678698705357085,"cloud":-0.0010543730541742768,"wind":0.09504235117762576,"clearcalm":-3.0724582473907427,"s":0.3434591707067588,"c":0.2539985998291115},"intercept":-1.0369322209906757,"klar_schwelle":0.25522516001731593,"q05_klar":-2.4070146953382343,"q05_sonst":-2.121919298692188,"mae_fj":1.1423029566590008,"mae_fj_d2":1.2924528301886793,"mae_frost":0.8480656756390139,"mae_frost_d2":1.2559999999999998,"n":450,"kalt_schwelle":-2.0,"q05_lage":{"klar_kalt":-3.6371691643599613,"klar":-2.381019345098418,"sonst":-2.381019345098418}},"2":{"coef":{"d2":0.5658141483477946,"ec":0.3947895634522398,"td":0.037499135965068986,"cloud":-0.00266103942830227,"wind":0.1285831310510006,"clearcalm":-3.9513309628993465,"s":0.22990321790946713,"c":-0.11859848469885274},"intercept":-0.777390722788553,"klar_schwelle":0.25522516001731593,"q05_klar":-2.610015926471408,"q05_sonst":-2.580824035610523,"mae_fj":1.1849835947024636,"mae_fj_d2":1.5415094339622641,"mae_frost":1.0822424338614463,"mae_frost_d2":2.188,"n":450,"kalt_schwelle":-2.0,"q05_lage":{"klar_kalt":-3.6616482189421298,"klar":-2.603443251613938,"sonst":-2.603443251613938}}},"stand":"2026-12-19","sensor_bis":"2026-12-13 18:40","naechte":460,"stuendlich":{"merkmale":["d2","eu","ec","cloud","wind","ccn","hs","hc","s","c"],"coef":{"d2":0.6228088036137769,"eu":0.24165769410966437,"ec":0.1807603257089056,"cloud":-0.0075989475649989036,"wind":0.022598275222684906,"ccn":-2.219363988226598,"hs":0.03864413879841798,"hc":0.12691030913140983,"s":0.34851986793962225,"c":0.3405438250614897},"intercept":0.13563504013144723},"soll_ist":[{"n":"2026-12-07","g":-8.7,"v":-5.2,"u":-6.9,"d2":-4.2,"ar":-6.6,"live":true},{"n":"2026-12-08","g":-8.3,"v":-6.2,"u":-8.1,"d2":-4.3,"ar":-7.4,"live":true},{"n":"2026-12-10","g":3.7,"v":2.2,"u":0.5,"d2":2.4,"ar":2.9,"live":true},{"n":"2026-12-11","g":3.6,"v":3.6,"u":1.9,"d2":4.2,"ar":2.6,"live":true},{"n":"2026-12-12","g":0.5,"v":2.5,"u":0.8,"d2":1.9,"ar":1.6,"live":true},{"n":"2026-12-13","g":2.8,"v":0.2,"u":-1.5,"d2":0.6,"ar":1.0,"live":true}],"frost":[],"lat":47.764144,"lon":16.093881,"version":"fdd90e71d11b"};
+const $=id=>document.getElementById(id);
+const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
+const k1=v=>v.toFixed(1).replace(".",",");
+const fmt=v=>(v<0?"−":v>0?"+":"")+Math.abs(v).toFixed(1).replace(".",",")+" °C";
+const sgn=v=>(v<0?"−":"")+Math.abs(v);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const P=t=>{const[a,b="00:00"]=t.split("T");const[y,m,d]=a.split("-").map(Number);const[h,mi]=b.split(":").map(Number);return new Date(y,m-1,d,h,mi)};
+const hh=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+const q15=d=>{const m=Math.round((d.getHours()*60+d.getMinutes())/15)*15%1440;return `${Math.floor(m/60)}:${String(m%60).padStart(2,"0")} Uhr`};
+const uhr=s=>s?String(+s.slice(0,2))+" Uhr":"";
+$("mver").textContent=(([y,m,d])=>`${+d}.${+m}.${y}`)(C.sensor_bis.slice(0,10).split("-"));
+
+/* Soll-Ist, letzte 7 Nächte */
+{
+  const si=C.soll_ist.slice().reverse();
+  const row=x=>{const D=P(x.n),p=new Date(D);p.setDate(p.getDate()-1);const e=x.v-x.g,below=x.u!=null&&x.g<x.u;
+    return `<tr><td>${WD[p.getDay()]}/${WD[D.getDay()]} ${p.getDate()}./${D.getDate()}.${D.getMonth()+1}.</td><td class="${below?"bad":x.g<0?"neg":""}"><b>${fmt(x.g)}</b></td><td>${fmt(x.v)}</td><td class="${Math.abs(e)>2?"bad":""}">${(e>0?"+":"")+k1(e)}</td><td>${x.u==null?"–":fmt(x.u)}</td><td>${x.ar==null?"–":fmt(x.ar)}</td><td>${fmt(x.d2)}</td></tr>`};
+  const mae=k=>si.reduce((s,x)=>s+Math.abs(x[k]-x.g),0)/si.length;
+  $("sollist").innerHTML=si.map(row).join("")||'<tr><td colspan="7">Keine Messwerte der letzten Tage – bitte neuen mySens-Export hochladen.</td></tr>';
+  $("simae").textContent=si.length?`Im Schnitt: Vorschau ${k1(mae("v"))} °C daneben, ICON-D2 ${k1(mae("d2"))} °C.`:"";
+}
+
+let V=null;
+const figs=[];
+
+/* Zeichnet einen Temperaturverlauf; opt.detail = Nachtansicht mit Stundenachse, 1-°C-Raster und Markierungen */
+function chart(svg,a,b,opt){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!V)return;
+  const S=V.stunden,T=S.zeit.map(P);
+  const ix=T.map((t,i)=>i).filter(i=>T[i]>=a&&T[i]<=b&&S.vorschau[i]!=null);if(ix.length<2){svg.innerHTML="";return}
+  const strip=opt.detail?34:0,pl=opt.detail?46:34,pr=8,pt=10,pb=22+strip;
+  const vals=ix.flatMap(i=>[S.vorschau[i],S.unten[i],S.d2[i]]).filter(v=>v!=null);
+  let y0=Math.floor(Math.min(...vals,0))-1,y1=Math.ceil(Math.max(...vals,0))+1;
+  const X=t=>pl+(t-a)/(b-a)*(W-pl-pr),Y=v=>pt+(y1-v)/(y1-y0)*(H-pt-pb);
+  const path=arr=>{let d="",on=false;for(const i of ix){if(arr[i]==null){on=false;continue}d+=(on?"L":"M")+X(T[i]).toFixed(1)+" "+Y(arr[i]).toFixed(1);on=true}return d};
+  let g="";
+  // Nachtschatten (19–7 Uhr) in der Übersicht
+  if(!opt.detail){for(let t=new Date(a);t<=b;t=new Date(t.getTime()+36e5)){if(t.getHours()===19){const e=new Date(t.getTime()+12*36e5);g+=`<rect x="${X(t)}" y="${pt}" width="${Math.max(0,X(e>b?b:e)-X(t))}" height="${H-pt-pb}" fill="var(--frost)" opacity=".06"/>`}}}
+  // waagrechtes Raster: 1 °C (Nacht) bzw. 1/2 °C je nach Spanne
+  // Raster in der Nachtansicht: Linie alle 0,5 °C, Beschriftung je nach Spanne alle 0,5 / 1 / 2 °C
+  const span=y1-y0,step=opt.detail?(span>12?1:0.5):(span>16?4:2),lab=opt.detail?(span>12?2:span>6?1:0.5):step;
+  for(let k=Math.ceil(y0/step);k*step<=y1;k++){
+    const v=k*step,z=v===0,whole=Math.abs(v-Math.round(v))<1e-9;
+    g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${z?"var(--frost)":"var(--line)"}" stroke-width="${z?2:1}" ${!z&&!whole?'stroke-dasharray="1 3"':""}/>`;
+    if(Math.abs(v/lab-Math.round(v/lab))<1e-9)g+=`<text x="${pl-5}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="${z?"var(--frost)":"var(--mute)"}" font-weight="${z?600:400}">${(v<0?"−":"")+String(Math.abs(v)).replace(".",",")}°</text>`}
+  if(opt.detail){for(const v of[-1,-2])if(v>y0&&v<y1)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--frost)" stroke-dasharray="2 4" opacity=".6"/>`}
+  // Zeitachse
+  const every=opt.detail?(W<380?2:W<560?2:1):(W<520?12:6);
+  for(let t=new Date(a);t<=b;t=new Date(t.getTime()+36e5)){
+    const h=t.getHours();const x=X(t);
+    if(opt.detail&&h%every){g+=`<line x1="${x}" x2="${x}" y1="${H-pb}" y2="${H-pb+4}" stroke="var(--mute)"/>`;continue}
+    if(h%every)continue;
+    g+=`<line x1="${x}" x2="${x}" y1="${pt}" y2="${H-pb}" stroke="var(--line)"/>`;
+    const txt=opt.detail?`${h}`:(h===0?`${WD[t.getDay()]} ${t.getDate()}.`:`${h}`);
+    g+=`<text x="${x}" y="${H-pb+15}" font-size="12" text-anchor="middle" fill="var(--mute)" font-weight="${!opt.detail&&h===0?600:400}">${txt}</text>`}
+  if(opt.detail)g+=`<text x="${W-pr}" y="${H-pb+15}" font-size="11" text-anchor="end" fill="var(--mute)" dx="0" dy="0"></text>`;
+  // Jetzt-Linie
+  const now=new Date();if(now>a&&now<b)g+=`<line x1="${X(now)}" x2="${X(now)}" y1="${pt}" y2="${H-pb}" stroke="var(--apri)" stroke-dasharray="3 3"/><text x="${X(now)+4}" y="${pt+10}" font-size="11" fill="var(--apri)">jetzt</text>`;
+  const band=path(S.vorschau)+ix.slice().reverse().filter(i=>S.unten[i]!=null).map(i=>"L"+X(T[i]).toFixed(1)+" "+Y(S.unten[i]).toFixed(1)).join("")+"Z";
+  g+=`<path d="${band}" fill="var(--frost)" opacity=".16"/><path d="${path(S.d2)}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4"/><path d="${path(S.vorschau)}" fill="none" stroke="var(--apri)" stroke-width="3" stroke-linejoin="round"/>`;
+  if(opt.detail){
+    // Frostbeginn: erste Stunde, in der die Vorschau unter 0 °C fällt (linear zwischen den Stunden)
+    let cross=null;for(let k=1;k<ix.length;k++){const p=S.vorschau[ix[k-1]],q=S.vorschau[ix[k]];if(p>=0&&q<0){cross=new Date(T[ix[k-1]].getTime()+p/(p-q)*36e5);break}}
+    if(cross){const x=X(cross),y=Y(0);g+=`<circle cx="${x}" cy="${y}" r="5" fill="var(--panel)" stroke="var(--frost)" stroke-width="2.5"/><text x="${x}" y="${y-10}" font-size="12" font-weight="600" text-anchor="${x>W-60?"end":x<pl+50?"start":"middle"}" fill="var(--frost)">0 °C ab ca. ${q15(cross)}</text>`}
+    // Tiefstwert
+    let mi=ix[0];for(const i of ix)if(S.vorschau[i]<S.vorschau[mi])mi=i;
+    {const x=X(T[mi]),y=Y(S.vorschau[mi]);const lo=y>H-pb-24;g+=`<circle cx="${x}" cy="${y}" r="5" fill="var(--apri)"/><text x="${x}" y="${lo?y-10:y+20}" font-size="12" font-weight="700" text-anchor="${x>W-70?"end":x<pl+50?"start":"middle"}" fill="var(--ink)">${fmt(S.vorschau[mi])} um ${T[mi].getHours()} Uhr</text>`}
+    // Wolken- und Windleiste
+    const ys=H-strip+6;g+=`<text x="${pl-5}" y="${ys+10}" font-size="11" text-anchor="end" fill="var(--mute)">Wolken</text><text x="${pl-5}" y="${ys+27}" font-size="11" text-anchor="end" fill="var(--mute)">Wind</text>`;
+    const cw=(W-pl-pr)/Math.max(1,ix.length-1);
+    ix.forEach((i,k)=>{const c=S.wolken[i];if(c==null)return;const x=X(T[i])-cw/2;g+=`<rect x="${Math.max(pl,x)}" y="${ys}" width="${Math.min(cw,W-pr-Math.max(pl,x))}" height="13" fill="var(--mute)" opacity="${(0.08+0.6*c/100).toFixed(2)}"/>`;
+      if(T[i].getHours()%every===0&&S.wind[i]!=null&&X(T[i])>pl+8)g+=`<text x="${X(T[i])}" y="${ys+27}" font-size="11" text-anchor="middle" fill="var(--mute)">${Math.round(S.wind[i])}</text>`});
+  }
+  svg.innerHTML=g;
+}
+
+/* Tabelle mit jeder Stunde der Nacht (18–9 Uhr) */
+function stundentab(x){
+  const S=V.stunden,D=P(x.nacht),a=new Date(D);a.setHours(-6);const b=new Date(D);b.setHours(9);
+  const r=S.zeit.map((z,i)=>[P(z),i]).filter(([t])=>t>=a&&t<=b).map(([t,i])=>{const v=S.vorschau[i],u=S.unten[i],ar=S.arome[i];
+    return `<tr><td>${t.getHours()} Uhr</td><td class="${v<0?"neg":""}"><b>${v==null?"–":fmt(v)}</b></td><td>${u==null?"–":fmt(u)}</td><td>${ar==null?"–":fmt(ar)}</td><td>${S.wolken[i]==null?"–":Math.round(S.wolken[i])+" %"}</td><td>${S.wind[i]==null?"–":Math.round(S.wind[i])+" km/h"}</td></tr>`}).join("");
+  return `<table class="hours"><thead><tr><th>Uhrzeit</th><th>Vorschau</th><th>Ungünstig</th><th>AROME</th><th>Wolken</th><th>Wind</th></tr></thead><tbody>${r}</tbody></table>`}
+function render(data){
+  V=data;
+  const st=P(V.stand),alt=(Date.now()-st)/36e5;
+  $("stand").textContent=`berechnet ${st.getDate()}.${st.getMonth()+1}. ${hh(st)} Uhr`;
+  if(alt>7){$("err").style.display="block";$("err").textContent=`Achtung: Die Vorschau ist ${Math.round(alt)} Stunden alt – die automatische Berechnung ist ausgefallen.`}
+  $("nights").innerHTML=V.naechte.map((x,n)=>{
+    const D=P(x.nacht),prev=new Date(D);prev.setDate(prev.getDate()-1);
+    const lbl=`${WD[prev.getDay()]}/${WD[D.getDay()]} ${prev.getDate()}./${D.getDate()}.${D.getMonth()+1}.`;
+    const frost=x.ab0?(x.ab0==="18:00"?"schon am Abend":"ab ca. "+uhr(x.ab0))+(x.bis0?" bis ca. "+uhr(x.bis0):""):"voraussichtlich kein Frost";
+    const cmp=[["ICON-D2",x.d2],["ECMWF",x.ec],["AROME 1 km",x.arome],["AROME kalte Variante",x.ens10]].filter(c=>c[1]!=null).map(c=>`<span>${c[0]}</span><span>${fmt(c[1])}</span>`).join("");
+    const wl=x.wolken_arome!=null?` (AROME: ${x.wolken_arome} %)`:"";
+    return `<article class="card"><h3>Nacht ${lbl}</h3><div class="lead">${["heute Nacht","morgen","übermorgen"][x.vorlauf]} · Tiefstwert unten</div>
+    <div class="big ${x.tmin<0?"neg":""}">${fmt(x.tmin)}</div>
+    <div class="worst">Ungünstiger Fall: <b class="${x.unguenstig<0?"neg":""}">${fmt(x.unguenstig)}</b></div>
+    <dl class="facts"><dt>Unter 0 °C</dt><dd>${esc(frost)}</dd><dt>Tiefster Wert</dt><dd>gegen ${esc(uhr(x.tmin_zeit))}</dd><dt>Unter −1 / −2 °C</dt><dd>${x.unter1} / ${x.unter2} Std.</dd></dl>
+    ${x.kalt?'<span class="tag on">Kalte Strahlungsnacht – Kaltluftsee, ungünstiger Fall tiefer angesetzt</span>':x.strahlung?'<span class="tag on">Strahlungsnacht – klar und windstill</span>':'<span class="tag off">Keine Strahlungsnacht</span>'}
+    <p class="why">Wolken Ø ${x.wolken} %${wl}, Wind Ø ${k1(x.wind)} km/h – laut Vorhersage von ICON-EU für 18–9 Uhr.</p>
+    <div class="fig"><svg id="f${n}" role="img" aria-label="Temperaturverlauf der Nacht"></svg></div>
+    <details class="mod"><summary>Stunde für Stunde</summary><div class="scroll">${stundentab(x)}</div></details>
+    <details class="mod"><summary>Modelle unkorrigiert</summary><div class="cmp">${cmp}</div></details></article>`}).join("")||'<p class="note">Keine Vorschau vorhanden.</p>';
+  figs.length=0;
+  V.naechte.forEach((x,n)=>{const D=P(x.nacht),a=new Date(D);a.setHours(-6);const b=new Date(D);b.setHours(9);const s=$("f"+n);figs.push([s,a,b,{detail:true}]);ro.observe(s)});
+  const a=new Date();a.setMinutes(0,0,0);a.setHours(a.getHours()-3);const b=new Date(a.getTime()+75*36e5);
+  figs.push([$("over"),a,b,{}]);
+  drawAll();
+}
+function drawAll(){for(const f of figs)chart(...f)}
+const ro=new ResizeObserver(drawAll);ro.observe($("over"));
+
+async function kurzfrist(){
+  try{
+    const u="https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nowcast-v1-15min-1km?parameters=t2m,td,rh2m,ff,rr&lat_lon=47.764144,16.093881&output_format=geojson";
+    const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw 0;
+    const j=await r.json();const p=j.features[0].properties.parameters;const ts=j.timestamps.map(t=>new Date(t));
+    const v=k=>p[k]?p[k].data:[];const T=v("t2m"),D=v("td"),H=v("rh2m"),F=v("ff"),R=v("rr");
+    let m=-1;const ab0=Date.now()-15*60000;T.forEach((t,i)=>{if(t!=null&&ts[i].getTime()>=ab0&&(m<0||t<T[m]))m=i});if(m<0)throw 0;
+    const z=d=>hh(d);
+    $("kstand").textContent="Rechnung "+z(new Date(j.reference_time))+" Uhr";
+    $("kmin").innerHTML=`Tiefster Wert: <b class="${T[m]<0?"neg":""}">${fmt(T[m])}</b> um ${z(ts[m])} Uhr`;
+    const n=x=>x==null?"–":k1(x);
+    const ab=Date.now()-15*60000;
+    $("ktab").innerHTML=ts.map((d,i)=>d.getTime()<ab?"":`<tr><td>${z(d)}</td><td class="${T[i]<0?"neg":""}">${n(T[i])}</td><td>${n(D[i])}</td><td>${F[i]==null?"–":Math.round(F[i]*3.6)}</td><td>${R[i]==null?"–":k1(R[i])}</td></tr>`).join("");
+    $("kurz").hidden=false;
+  }catch(e){console.warn("Kurzfrist:",e);if($("kurz").hidden)setTimeout(kurzfrist,60000)}
+}
+async function neueFassung(){
+  try{const r=await fetch("version.txt?"+Date.now(),{cache:"no-store"});
+    if(r.ok){const v=(await r.text()).trim();if(C&&C.version&&v&&v!==C.version&&!location.search.includes("v="+v)){location.replace(location.pathname+"?v="+v);return true}}}catch(e){}
+  return false;
+}
+async function load(){
+  $("err").style.display="none";
+  if(await neueFassung())return;
+  try{
+    const r=await fetch("vorschau.json?"+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
+    render(await r.json());
+    kurzfrist();
+  }catch(e){$("err").style.display="block";$("err").textContent="Die Vorschau konnte nicht geladen werden ("+e.message+"). Bitte später auf „Aktualisieren“ tippen."}
+}
+$("reload").addEventListener("click",load);
+load();setInterval(load,15*60*1000);
+let zuletzt=Date.now();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-zuletzt>60000){zuletzt=Date.now();load()}});
+window.addEventListener("pageshow",e=>{if(e.persisted)load()});
+}
+</script>
+</body>
+</html>

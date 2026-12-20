@@ -127,8 +127,10 @@ def laufen():
     print("Wetterdaten holen …")
     daten = quellen.alle()
     if "eu" not in daten or "ec" not in daten:
-        raise SystemExit("ICON-EU oder ECMWF fehlt – Vorschau bleibt auf dem letzten Stand.")
-    speichern(daten)
+        # kein Fehler-Mail: beim nächsten stündlichen Lauf wird es wieder versucht, die Seite warnt bei alter Vorschau
+        print("::warning::ICON-EU oder ECMWF gerade nicht erreichbar – Vorschau bleibt auf dem letzten Stand.")
+        return None
+    speichern({k: v for k, v in daten.items() if k not in quellen.ERSATZ})
     korr = json.load(open(os.path.join(SITE, "korrektur.json"), encoding="utf-8"))
     v = rechnen(daten, korr)
     json.dump(v, open(os.path.join(SITE, "vorschau.json"), "w", encoding="utf-8"), ensure_ascii=False)

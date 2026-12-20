@@ -18,10 +18,18 @@ GEO = "https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/"
 UA = {"User-Agent": "frostprognose (private Obstanlage)"}
 
 
-def _get(url, timeout=60):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+def _get(url, timeout=45, versuche=4):
+    """Herunterladen mit Wiederholung – kurze Netzstörungen am Server sollen den Lauf nicht stoppen."""
+    import time
+    for i in range(versuche):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except Exception:  # noqa: BLE001
+            if i == versuche - 1:
+                raise
+            time.sleep(5 * (i + 1) ** 2)
 
 
 def _links(url):
@@ -101,7 +109,17 @@ def ecmwf(stunden=72):
     steps = list(range(0, stunden + 1, 3))
     with tempfile.TemporaryDirectory() as tmp:
         ziel = os.path.join(tmp, "ec.grib2")
-        r = Client(source="ecmwf").retrieve(type="fc", step=steps, param=["2t", "2d", "tcc", "10u", "10v"], target=ziel)
+        # dieselben offenen ECMWF-Daten liegen auf mehreren Spiegeln; der erste, der schnell antwortet, gewinnt
+        fehler = []
+        for quelle in ("aws", "google", "ecmwf"):
+            try:
+                r = Client(source=quelle, maximum_retries=3, retry_after=10).retrieve(
+                    type="fc", step=steps, param=["2t", "2d", "tcc", "10u", "10v"], target=ziel)
+                break
+            except Exception as e:  # noqa: BLE001
+                fehler.append(f"{quelle}: {e}"[:200])
+        else:
+            raise RuntimeError("; ".join(fehler))
         rows = []
         with open(ziel, "rb") as fh:
             while True:
@@ -141,6 +159,20 @@ def geosphere(datensatz="nwp-v2-1h-1km", parameter="2t,2r,tcc,10u,10v"):
     return start, df.rename(columns={"2t_p10": "t2m_p10", "2t_p50": "t2m_p50", "2t_p90": "t2m_p90"})
 
 
+def aus_sammlung(k, max_alter_h=30):
+    """Letzte gespeicherte Rechnung einer Quelle – Ersatz, wenn der Abruf gerade scheitert."""
+    import glob
+    ordner = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "daten", "sammlung", k)
+    dateien = sorted(glob.glob(os.path.join(ordner, "*", "*.csv")))
+    if not dateien:
+        return None
+    start = pd.Timestamp(os.path.basename(dateien[-1])[:-4] + ":00")
+    if pd.Timestamp.now(tz="UTC").tz_localize(None) - start > pd.Timedelta(hours=max_alter_h):
+        return None
+    df = pd.read_csv(dateien[-1], index_col="zeit", parse_dates=["zeit"])
+    return start, df
+
+
 def alle():
     """Alle Quellen holen; eine ausgefallene Quelle stoppt die anderen nicht."""
     jobs = {"d2": lambda: dwd("icon-d2", 48), "eu": lambda: dwd("icon-eu", 72), "ec": lambda: ecmwf(72),
@@ -152,5 +184,14 @@ def alle():
             out[k] = f()
             print(f"  {k}: Rechnung {out[k][0]:%d.%m. %H:%M} UTC, {len(out[k][1])} Stunden")
         except Exception as e:  # noqa: BLE001
-            print(f"  {k}: nicht verfügbar ({e})")
+            ersatz = aus_sammlung(k) if k != "nowcast" else None
+            if ersatz is not None:
+                out[k] = ersatz
+                ERSATZ.add(k)
+                print(f"  {k}: Abruf gescheitert ({e}) – nehme gespeicherte Rechnung {ersatz[0]:%d.%m. %H:%M} UTC")
+            else:
+                print(f"  {k}: nicht verfügbar ({e})")
     return out
+
+
+ERSATZ = set()

@@ -12,7 +12,7 @@
    PICTURE: je Nacht eine Detailkurve 18–9 Uhr mit Frostbeginn und Tiefstwert, Wolken und Wind darunter
    COLOUR and TYPE: Nachtblau, Marillenorange als Akzent, Frostblau für Minusgrade; Schibsted Grotesk
    LAYOUT: eine Spalte am Handy, Karten nebeneinander ab breiten Bildschirmen */
-:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#0f1622);--panel:light-dark(#ffffff,#182233);--ink:light-dark(#141a24,#e9edf3);--mute:light-dark(#5b6472,#9aa6b8);--line:light-dark(#e4dfd6,#26324a);--line2:light-dark(#cfc8bc,#34425c);--apri:#f08a24;--frost:light-dark(#1f5fbf,#6fa8ff);--warn:light-dark(#b3261e,#ff7a6e)}
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#0f1622);--panel:light-dark(#ffffff,#182233);--ink:light-dark(#141a24,#e9edf3);--mute:light-dark(#5b6472,#9aa6b8);--line:light-dark(#e4dfd6,#26324a);--line2:light-dark(#cfc8bc,#34425c);--apri:#f08a24;--frost:light-dark(#1f5fbf,#6fa8ff);--warn:light-dark(#b3261e,#ff7a6e);--mess:light-dark(#178a55,#4fd18b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
@@ -52,6 +52,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;background:var(--panel)
 td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mute);font-size:13px}
 .bad{color:var(--warn);font-weight:600}
+.jetzt{margin:6px 0 0;font-size:16px}.jetzt b{font-size:20px}
 .kurz{margin-top:10px}.kmin{font-size:17px;margin:8px 0 2px}.kmin b{font-size:26px}
 .kurz summary{cursor:pointer;margin-top:8px;font-size:14px;font-weight:600}
 svg text{font-family:inherit}
@@ -63,6 +64,7 @@ svg text{font-family:inherit}
     <div>
       <h1>Frostvorschau Mollram</h1>
       <p class="sub">Unterer Sensor TL0189 · <span id="stand">lädt …</span></p>
+      <p class="jetzt" id="jetzt"></p>
     </div>
     <button id="reload" type="button">Aktualisieren</button>
   </div>
@@ -71,6 +73,7 @@ svg text{font-family:inherit}
   <div class="legend">
     <span><i style="background:var(--apri)"></i>Vorschau</span>
     <span><i style="background:var(--frost);opacity:.3;height:10px"></i>bis ungünstiger Fall</span>
+    <span><i style="background:var(--mess)"></i>Gemessen TL0189</span>
     <span><i style="background:var(--mute)"></i>ICON-D2 unkorrigiert</span>
     <span><i style="background:var(--frost);height:2px"></i>0 °C</span>
   </div>
@@ -99,7 +102,7 @@ svg text{font-family:inherit}
 </main>
 <script>
 {
-const C={"merkmale":["d2","ec","td","cloud","wind","clearcalm","s","c"],"vorlauf":{"0":{"coef":{"d2":0.8200634377388156,"ec":0.21118433528628566,"td":0.0009092284718492821,"cloud":-0.003210815652974716,"wind":0.06526029146704895,"clearcalm":-2.3443041480061284,"s":0.32346238587534004,"c":0.3789574037747848},"intercept":-0.7161845933747903,"klar_schwelle":0.25522516001731593,"q05_klar":-1.8607308376460696,"q05_sonst":-1.6850329216395823,"mae_fj":0.8023936874377228,"mae_fj_d2":0.8018867924528302,"mae_frost":0.6179536093447268,"mae_frost_d2":0.764,"n":450,"kalt_schwelle":-2.0,"q05_lage":{"klar_kalt":-3.606547288758514,"klar":-1.803695881809335,"sonst":-1.803695881809335}},"1":{"coef":{"d2":0.700574855074746,"ec":0.34099874343502234,"td":-0.01367869870534957,"cloud":-0.0010543730541745667,"wind":0.09504235117762691,"clearcalm":-3.072458247390807,"s":0.3434591707067422,"c":0.2539985998290443},"intercept":-1.0369322209905816,"klar_schwelle":0.25522516001731593,"q05_klar":-2.4070146953382365,"q05_sonst":-2.121919298692185,"mae_fj":1.1423029566590024,"mae_fj_d2":1.2924528301886793,"mae_frost":0.8480656756390142,"mae_frost_d2":1.2559999999999998,"n":450,"kalt_schwelle":-2.0,"q05_lage":{"klar_kalt":-3.6371691643599133,"klar":-2.3810193450984043,"sonst":-2.3810193450984043}},"2":{"coef":{"d2":0.5658141483477845,"ec":0.39478956345224997,"td":0.03749913596506748,"cloud":-0.0026610394283021945,"wind":0.1285831310510009,"clearcalm":-3.951330962899343,"s":0.2299032179094673,"c":-0.11859848469886147},"intercept":-0.7773907227885575,"klar_schwelle":0.25522516001731593,"q05_klar":-2.6100159264714216,"q05_sonst":-2.5808240356105245,"mae_fj":1.1849835947024612,"mae_fj_d2":1.5415094339622641,"mae_frost":1.082242433861443,"mae_frost_d2":2.188,"n":450,"kalt_schwelle":-2.0,"q05_lage":{"klar_kalt":-3.6616482189420902,"klar":-2.603443251613947,"sonst":-2.603443251613947}}},"stand":"2026-12-20","sensor_bis":"2026-12-13 18:40","naechte":460,"stuendlich":{"merkmale":["d2","eu","ec","cloud","wind","ccn","hs","hc","s","c"],"coef":{"d2":0.6228088036138022,"eu":0.2416576941096575,"ec":0.18076032570888886,"cloud":-0.007598947564998889,"wind":0.022598275222682873,"ccn":-2.2193639882265934,"hs":0.038644138798429005,"hc":0.12691030913140441,"s":0.3485198679396263,"c":0.3405438250615121},"intercept":0.13563504013144723},"soll_ist":[{"n":"2026-12-07","g":-8.7,"v":-5.2,"u":-6.9,"d2":-4.2,"ar":-6.6,"live":true},{"n":"2026-12-08","g":-8.3,"v":-6.2,"u":-8.1,"d2":-4.3,"ar":-7.4,"live":true},{"n":"2026-12-10","g":3.7,"v":2.2,"u":0.5,"d2":2.4,"ar":2.9,"live":true},{"n":"2026-12-11","g":3.6,"v":3.6,"u":1.9,"d2":4.2,"ar":2.6,"live":true},{"n":"2026-12-12","g":0.5,"v":2.5,"u":0.8,"d2":1.9,"ar":1.6,"live":true},{"n":"2026-12-13","g":2.8,"v":0.2,"u":-1.5,"d2":0.6,"ar":1.0,"live":true}],"frost":[],"lat":47.764144,"lon":16.093881,"version":"a09365e0ade8"};
+const C={"merkmale":["d2","ec","td","cloud","wind","clearcalm","s","c"],"vorlauf":{"0":{"coef":{"d2":0.8200634377388056,"ec":0.21118433528629693,"td":0.0009092284718521603,"cloud":-0.0032108156529745613,"wind":0.06526029146705108,"clearcalm":-2.344304148006098,"s":0.32346238587535364,"c":0.37895740377482345},"intercept":-0.7161845933748419,"klar_schwelle":0.25522516001731593,"q05_klar":-1.860730837646103,"q05_sonst":-1.6850329216395745,"mae_fj":0.80239368743773,"mae_fj_d2":0.8018867924528302,"mae_frost":0.6179536093447282,"mae_frost_d2":0.764,"n":450,"kalt_schwelle":-2.0,"q05_lage":{"klar_kalt":-3.606547288758575,"klar":-1.803695881809363,"sonst":-1.803695881809363}},"1":{"coef":{"d2":0.7005748550747383,"ec":0.3409987434350439,"td":-0.013678698705357085,"cloud":-0.0010543730541742768,"wind":0.09504235117762576,"clearcalm":-3.0724582473907427,"s":0.3434591707067588,"c":0.2539985998291115},"intercept":-1.0369322209906757,"klar_schwelle":0.25522516001731593,"q05_klar":-2.4070146953382343,"q05_sonst":-2.121919298692188,"mae_fj":1.1423029566590008,"mae_fj_d2":1.2924528301886793,"mae_frost":0.8480656756390139,"mae_frost_d2":1.2559999999999998,"n":450,"kalt_schwelle":-2.0,"q05_lage":{"klar_kalt":-3.6371691643599613,"klar":-2.381019345098418,"sonst":-2.381019345098418}},"2":{"coef":{"d2":0.5658141483477946,"ec":0.3947895634522398,"td":0.037499135965068986,"cloud":-0.00266103942830227,"wind":0.1285831310510006,"clearcalm":-3.9513309628993465,"s":0.22990321790946713,"c":-0.11859848469885274},"intercept":-0.777390722788553,"klar_schwelle":0.25522516001731593,"q05_klar":-2.610015926471408,"q05_sonst":-2.580824035610523,"mae_fj":1.1849835947024636,"mae_fj_d2":1.5415094339622641,"mae_frost":1.0822424338614463,"mae_frost_d2":2.188,"n":450,"kalt_schwelle":-2.0,"q05_lage":{"klar_kalt":-3.6616482189421298,"klar":-2.603443251613938,"sonst":-2.603443251613938}}},"stand":"2026-12-20","sensor_bis":"2026-12-20 14:30","naechte":467,"stuendlich":{"merkmale":["d2","eu","ec","cloud","wind","ccn","hs","hc","s","c"],"coef":{"d2":0.6244798168564498,"eu":0.24413861628243236,"ec":0.1761708950970606,"cloud":-0.007393822005465165,"wind":0.023264006871613088,"ccn":-2.178208367634429,"hs":-0.013804833972888673,"hc":0.15715732094714555,"s":0.345367202024892,"c":0.3381979299685627},"intercept":0.11853705074870113},"soll_ist":[{"n":"2026-12-14","g":5.1,"v":5.4,"u":3.7,"d2":5.3,"ar":4.0,"live":true},{"n":"2026-12-15","g":2.7,"v":3.3,"u":1.5,"d2":3.9,"ar":4.1,"live":true},{"n":"2026-12-16","g":-0.5,"v":-0.7,"u":-2.5,"d2":0.4,"ar":-1.0,"live":true},{"n":"2026-12-17","g":-1.3,"v":-0.5,"u":-2.3,"d2":0.2,"ar":-0.8,"live":true},{"n":"2026-12-18","g":-0.6,"v":-1.5,"u":-3.3,"d2":-0.8,"ar":-2.0,"live":true},{"n":"2026-12-19","g":8.1,"v":7.8,"u":6.0,"d2":8.0,"ar":7.3,"live":true},{"n":"2026-12-20","g":9.4,"v":7.2,"u":5.4,"d2":8.2,"ar":7.4,"live":true}],"frost":[],"lat":47.764144,"lon":16.093881,"version":"ae7ee4fc2a53"};
 const $=id=>document.getElementById(id);
 const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
 const k1=v=>v.toFixed(1).replace(".",",");
@@ -118,7 +121,7 @@ $("mver").textContent=(([y,m,d])=>`${+d}.${+m}.${y}`)(C.sensor_bis.slice(0,10).s
   const row=x=>{const D=P(x.n),p=new Date(D);p.setDate(p.getDate()-1);const e=x.v-x.g,below=x.u!=null&&x.g<x.u;
     return `<tr><td>${WD[p.getDay()]}/${WD[D.getDay()]} ${p.getDate()}./${D.getDate()}.${D.getMonth()+1}.</td><td class="${below?"bad":x.g<0?"neg":""}"><b>${fmt(x.g)}</b></td><td>${fmt(x.v)}</td><td class="${Math.abs(e)>2?"bad":""}">${(e>0?"+":"")+k1(e)}</td><td>${x.u==null?"–":fmt(x.u)}</td><td>${x.ar==null?"–":fmt(x.ar)}</td><td>${fmt(x.d2)}</td></tr>`};
   const mae=k=>si.reduce((s,x)=>s+Math.abs(x[k]-x.g),0)/si.length;
-  $("sollist").innerHTML=si.map(row).join("")||'<tr><td colspan="7">Keine Messwerte der letzten Tage – bitte neuen mySens-Export hochladen.</td></tr>';
+  $("sollist").innerHTML=si.map(row).join("")||'<tr><td colspan="7">Keine Messwerte der letzten Tage – der Abruf von mySens läuft gerade nicht.</td></tr>';
   $("simae").textContent=si.length?`Im Schnitt: Vorschau ${k1(mae("v"))} °C daneben, ICON-D2 ${k1(mae("d2"))} °C.`:"";
 }
 
@@ -131,7 +134,8 @@ function chart(svg,a,b,opt){
   const S=V.stunden,T=S.zeit.map(P);
   const ix=T.map((t,i)=>i).filter(i=>T[i]>=a&&T[i]<=b&&S.vorschau[i]!=null);if(ix.length<2){svg.innerHTML="";return}
   const strip=opt.detail?34:0,pl=opt.detail?46:34,pr=8,pt=10,pb=22+strip;
-  const vals=ix.flatMap(i=>[S.vorschau[i],S.unten[i],S.d2[i]]).filter(v=>v!=null);
+  const M=V.messung?V.messung.zeit.map((z,i)=>[P(z),V.messung.t[i]]).filter(([t,v])=>t>=a&&t<=b&&v!=null):[];
+  const vals=ix.flatMap(i=>[S.vorschau[i],S.unten[i],S.d2[i]]).concat(M.map(m=>m[1])).filter(v=>v!=null);
   let y0=Math.floor(Math.min(...vals,0))-1,y1=Math.ceil(Math.max(...vals,0))+1;
   const X=t=>pl+(t-a)/(b-a)*(W-pl-pr),Y=v=>pt+(y1-v)/(y1-y0)*(H-pt-pb);
   const path=arr=>{let d="",on=false;for(const i of ix){if(arr[i]==null){on=false;continue}d+=(on?"L":"M")+X(T[i]).toFixed(1)+" "+Y(arr[i]).toFixed(1);on=true}return d};
@@ -160,6 +164,9 @@ function chart(svg,a,b,opt){
   const now=new Date();if(now>a&&now<b)g+=`<line x1="${X(now)}" x2="${X(now)}" y1="${pt}" y2="${H-pb}" stroke="var(--apri)" stroke-dasharray="3 3"/><text x="${X(now)+4}" y="${pt+10}" font-size="11" fill="var(--apri)">jetzt</text>`;
   const band=path(S.vorschau)+ix.slice().reverse().filter(i=>S.unten[i]!=null).map(i=>"L"+X(T[i]).toFixed(1)+" "+Y(S.unten[i]).toFixed(1)).join("")+"Z";
   g+=`<path d="${band}" fill="var(--frost)" opacity=".16"/><path d="${path(S.d2)}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4"/><path d="${path(S.vorschau)}" fill="none" stroke="var(--apri)" stroke-width="3" stroke-linejoin="round"/>`;
+  if(M.length>1){let d="",prev=null;for(const[t,v]of M){d+=(prev&&t-prev<=36e5?"L":"M")+X(t).toFixed(1)+" "+Y(v).toFixed(1);prev=t}
+    g+=`<path d="${d}" fill="none" stroke="var(--mess)" stroke-width="2.5" stroke-linejoin="round"/>`;
+    if(opt.detail){const[t,v]=M[M.length-1];g+=`<circle cx="${X(t)}" cy="${Y(v)}" r="4.5" fill="var(--mess)"/>`}}
   if(opt.detail){
     // Frostbeginn: erste Stunde, in der die Vorschau unter 0 °C fällt (linear zwischen den Stunden)
     let cross=null;for(let k=1;k<ix.length;k++){const p=S.vorschau[ix[k-1]],q=S.vorschau[ix[k]];if(p>=0&&q<0){cross=new Date(T[ix[k-1]].getTime()+p/(p-q)*36e5);break}}
@@ -179,13 +186,16 @@ function chart(svg,a,b,opt){
 /* Tabelle mit jeder Stunde der Nacht (18–9 Uhr) */
 function stundentab(x){
   const S=V.stunden,D=P(x.nacht),a=new Date(D);a.setHours(-6);const b=new Date(D);b.setHours(9);
-  const r=S.zeit.map((z,i)=>[P(z),i]).filter(([t])=>t>=a&&t<=b).map(([t,i])=>{const v=S.vorschau[i],u=S.unten[i],ar=S.arome[i];
-    return `<tr><td>${t.getHours()} Uhr</td><td class="${v<0?"neg":""}"><b>${v==null?"–":fmt(v)}</b></td><td>${u==null?"–":fmt(u)}</td><td>${ar==null?"–":fmt(ar)}</td><td>${S.wolken[i]==null?"–":Math.round(S.wolken[i])+" %"}</td><td>${S.wind[i]==null?"–":Math.round(S.wind[i])+" km/h"}</td></tr>`}).join("");
-  return `<table class="hours"><thead><tr><th>Uhrzeit</th><th>Vorschau</th><th>Ungünstig</th><th>AROME</th><th>Wolken</th><th>Wind</th></tr></thead><tbody>${r}</tbody></table>`}
+  const gm=t=>{if(!V.messung)return null;const k=V.messung.zeit.indexOf(`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}T${String(t.getHours()).padStart(2,"0")}:00`);return k<0?null:V.messung.t[k]};
+  const r=S.zeit.map((z,i)=>[P(z),i]).filter(([t])=>t>=a&&t<=b).map(([t,i])=>{const v=S.vorschau[i],u=S.unten[i],ar=S.arome[i],m=gm(t);
+    return `<tr><td>${t.getHours()} Uhr</td><td class="${v<0?"neg":""}"><b>${v==null?"–":fmt(v)}</b></td><td class="${m!=null&&m<0?"neg":""}">${m==null?"–":fmt(m)}</td><td>${u==null?"–":fmt(u)}</td><td>${ar==null?"–":fmt(ar)}</td><td>${S.wolken[i]==null?"–":Math.round(S.wolken[i])+" %"}</td><td>${S.wind[i]==null?"–":Math.round(S.wind[i])+" km/h"}</td></tr>`}).join("");
+  return `<table class="hours"><thead><tr><th>Uhrzeit</th><th>Vorschau</th><th>Gemessen</th><th>Ungünstig</th><th>AROME</th><th>Wolken</th><th>Wind</th></tr></thead><tbody>${r}</tbody></table>`}
 function render(data){
   V=data;
   const st=P(V.stand),alt=(Date.now()-st)/36e5;
   $("stand").textContent=`berechnet ${st.getDate()}.${st.getMonth()+1}. ${hh(st)} Uhr`;
+  if(V.messung&&V.messung.t.length){const k=V.messung.t.length-1,t=P(V.messung.zeit[k]),v=V.messung.t[k];
+    $("jetzt").innerHTML=`Gemessen am TL0189: <b class="${v<0?"neg":""}">${fmt(v)}</b> um ${hh(t)} Uhr`+((Date.now()-t)/36e5>3?" (Sensor meldet seit Längerem nichts)":"")}
   if(alt>7){$("err").style.display="block";$("err").textContent=`Achtung: Die Vorschau ist ${Math.round(alt)} Stunden alt – die automatische Berechnung ist ausgefallen.`}
   $("nights").innerHTML=V.naechte.map((x,n)=>{
     const D=P(x.nacht),prev=new Date(D);prev.setDate(prev.getDate()-1);

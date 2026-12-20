@@ -133,11 +133,25 @@ def laufen():
     speichern({k: v for k, v in daten.items() if k not in quellen.ERSATZ})
     korr = json.load(open(os.path.join(SITE, "korrektur.json"), encoding="utf-8"))
     v = rechnen(daten, korr)
+    v["messung"] = messung()
     json.dump(v, open(os.path.join(SITE, "vorschau.json"), "w", encoding="utf-8"), ensure_ascii=False)
     verlauf_speichern(v)
     for n in v["naechte"]:
         print(f"  Nacht auf {n['nacht']}: {n['tmin']:+.1f} °C (ungünstig {n['unguenstig']:+.1f}), ICON-D2 {n['d2']:+.1f}")
     return v
+
+
+def messung(sensor="MS-TL0189", stunden=40):
+    """Gemessene 15-Minuten-Werte des Referenzsensors (über die mySens-Schnittstelle) für die Grafik."""
+    from . import mysens
+    d = mysens.lesen(sensor)
+    if not len(d) or "air_temperature" not in d:
+        return None
+    jetzt = pd.Timestamp.now(tz=quellen.TZ).tz_localize(None)
+    d = d[d.index >= jetzt - pd.Timedelta(hours=stunden)]["air_temperature"].dropna()
+    if not len(d):
+        return None
+    return dict(sensor=sensor, zeit=[t.strftime("%Y-%m-%dT%H:%M") for t in d.index], t=[round(float(x), 1) for x in d])
 
 
 VERLAUF = os.path.join(ROOT, "daten", "verlauf.csv")

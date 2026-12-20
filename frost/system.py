@@ -100,6 +100,11 @@ def sensoren():
         for c in ("T", "RH"):
             d[c] = pd.to_numeric(d[c], errors="coerce")
         teile.setdefault(m.group(0), []).append(d.dropna(subset=["t", "T"]))
+    # automatisch über die mySens-Schnittstelle geholte 15-Minuten-Werte (daten/sensor/api)
+    for f in sorted(glob.glob(os.path.join(DATEN, "sensor", "api", "MS-TL*.csv"))):
+        d = pd.read_csv(f, parse_dates=["zeit"]).rename(columns={"zeit": "t", "air_temperature": "T", "air_humidity": "RH"})
+        if "T" in d:
+            teile.setdefault(os.path.basename(f)[:-4], []).append(d[["t", "T", "RH"]].dropna(subset=["t", "T"]))
     out = {}
     for sid, ds in teile.items():
         d = pd.concat(ds).drop_duplicates("t").sort_values("t").set_index("t")

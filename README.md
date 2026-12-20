@@ -6,7 +6,10 @@ mit den Messwerten deiner mySens-Sensoren und lernt daraus, wie stark die Modell
 
 ## Was du tun musst
 
-**Alle 2–4 Wochen (ab Februar am besten wöchentlich): neuen mySens-Export hochladen**
+**Sensordaten: kommen automatisch über die mySens-Schnittstelle** (jede Stunde, alle Sensoren).
+Voraussetzung: Der mySens-Token ist bei GitHub als Secret `MYSENS_TOKEN` hinterlegt
+(Repository → Settings → Secrets and variables → Actions). Ein Excel-Export ist nur noch nötig,
+wenn die Schnittstelle einmal länger ausfällt:
 1. In mySens den Export für MS-TL0189 herunterladen (Excel).
 2. Auf GitHub im Ordner `daten/sensor` auf „Add file → Upload files“ tippen und die Datei hineinziehen.
    Der Dateiname muss die Sensornummer enthalten (z. B. `MS-TL0189_...xlsx`) – so wie mySens ihn liefert.
@@ -19,7 +22,7 @@ In `daten/ausschluss.csv` eine Zeile ergänzen, z. B. `MS-TL0189,2027-03-15,Kerz
 Datum = der Morgen der Frostnacht. Sonst lernt das System aus verfälschten Werten.
 
 ## Was automatisch passiert
-- Alle 3 Stunden: neueste Modellrechnungen holen und speichern, Korrektur neu lernen, Vorschau und Soll-Ist-Vergleich aktualisieren.
+- Jede Stunde: Sensordaten von mySens holen, neueste Modellrechnungen holen und speichern, Korrektur neu lernen, Vorschau und Soll-Ist-Vergleich aktualisieren.
 - Seite: https://christophsimon-code.github.io/frostprognose/
 
 ## Aufbau (technisch)

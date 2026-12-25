@@ -184,6 +184,7 @@ def lernen():
     ergebnis = {"merkmale": MERKMALE, "vorlauf": {}, "stand": date.today().isoformat(),
                 "sensor_bis": str(ref.index.max())[:16], "naechte": int(len(y_all))}
     pruef = {}
+    luecke = wolkenluecke(A)
     for v in (0, 1, 2):
         X = merkmale(A, v).reindex(y_all.index)
         ok = X[MERKMALE].notna().all(1)
@@ -208,17 +209,27 @@ def lernen():
             "mae_frost": float(res[frost].abs().mean()), "mae_frost_d2": float((X.d2 - y)[frost].abs().mean()),
             "n": int(len(y)),
             "kalt_schwelle": KALT,
-            "q05_lage": abschlag_je_lage(res, klar, p)}
+            "q05_lage": abschlag_je_lage(res, klar, p, luecke), "luecke_wolken": LUECKE_WOLKEN, "luecke_wind": LUECKE_WIND}
         pruef[v] = pd.DataFrame({"gemessen": y, "vorschau": p, "d2": X.d2, "ec": X.ec})
     ergebnis["stuendlich"] = stuendlich_lernen(A, ref)
     pruef["gemessen"] = y_all
     return ergebnis, pruef
 
 
-KALT = -2.0   # ab dieser vorhergesagten Tiefsttemperatur gilt eine Nacht als "kalt"
+KALT = -2.0
+LUECKE_WOLKEN, LUECKE_WIND = 50, 6   # Wolkenlücke: mind. eine Stunde < 50 % Wolken bei < 6 km/h Wind   # ab dieser vorhergesagten Tiefsttemperatur gilt eine Nacht als "kalt"
 
 
-def abschlag_je_lage(res, klar, vorschau):
+def wolkenluecke(A):
+    """Je Nacht: hat ICON-EU in der Nacht mindestens eine Stunde mit Wolkenlücke und fast keinem Wind?"""
+    z = _nachtfenster(A["eu"])
+    g = _nacht(z.index)
+    cmin = z["cloud_cover_previous_day1"].groupby(g).min()
+    wmin = z["wind_speed_10m_previous_day1"].groupby(g).min()
+    return (cmin < LUECKE_WOLKEN) & (wmin < LUECKE_WIND)
+
+
+def abschlag_je_lage(res, klar, vorschau, luecke=None):
     """Ungünstiger Fall je Wetterlage: 5-%-Wert der Prüffehler für
     klar+ruhig und kalt (Vorschau unter -2 °C) / klar+ruhig / bewölkt oder windig.
     Grund: Die Modelle liegen bei dir vor allem in kalten, klaren, windstillen Nächten zu warm
@@ -226,7 +237,13 @@ def abschlag_je_lage(res, klar, vorschau):
     kalt = vorschau.reindex(res.index) < KALT
     ges = float(np.quantile(res, 0.05))
     q = lambda m: min(ges, float(np.quantile(res[m], 0.05))) if m.sum() >= 15 else ges
-    return {"klar_kalt": q(klar & kalt), "klar": q(klar & ~kalt), "sonst": q(~klar)}
+    out = {"klar_kalt": q(klar & kalt), "klar": q(klar & ~kalt), "sonst": q(~klar)}
+    if luecke is not None:
+        # bewölkte Nacht mit vorhergesagter Wolkenlücke bei Windstille: Aufklaren lässt die Senke rasch auskühlen
+        lu = luecke.reindex(res.index).fillna(False).astype(bool)
+        out["luecke"] = min(out["sonst"], q(~klar & lu))
+        out["sonst"] = q(~klar & ~lu)
+    return out
 
 
 def stuendlich_lernen(A, ref):

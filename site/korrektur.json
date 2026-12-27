@@ -101,8 +101,8 @@
    "luecke_wind": 6
   }
  },
- "stand": "2026-12-26",
- "sensor_bis": "2026-12-27 00:45",
+ "stand": "2026-12-27",
+ "sensor_bis": "2026-12-27 02:15",
  "naechte": 473,
  "stuendlich": {
   "merkmale": [
@@ -199,5 +199,5 @@
  "frost": [],
  "lat": 47.764144,
  "lon": 16.093881,
- "version": "662be851fff4"
+ "version": "9e8506c887a3"
 }

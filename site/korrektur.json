@@ -102,7 +102,7 @@
   }
  },
  "stand": "2026-12-28",
- "sensor_bis": "2026-12-28 02:30",
+ "sensor_bis": "2026-12-28 04:00",
  "naechte": 474,
  "stuendlich": {
   "merkmale": [
@@ -199,5 +199,5 @@
  "frost": [],
  "lat": 47.764144,
  "lon": 16.093881,
- "version": "79df40e09ab0"
+ "version": "fa1d863ddefd"
 }

@@ -37,7 +37,38 @@ def _doy(t):
     return np.sin(2 * np.pi * d / 365), np.cos(2 * np.pi * d / 365)
 
 
-def rechnen(daten, korr, jetzt=None):
+ABEND_MAX_WAERMER = 1.0   # nach oben höchstens 1 °C korrigieren (Vorsicht geht vor)
+
+
+def abendkorrektur(p, q, kurve, a, jetzt, mess, ab):
+    """Laufende Nacht: gemessene Abweichung am TL0189 gegen die Stundenkurve -> Tiefstwert und ungünstiger Fall.
+    kurve: Stundenkurve der Nacht, bereits an p angeglichen. mess: 15-Minuten-Messwerte (Ortszeit)."""
+    if mess is None or not len(mess) or not ab or not ab.get("stunden"):
+        return p, q, None
+    st = ab["stunden"]
+    for zurueck in range(0, 3):
+        t = (jetzt - pd.Timedelta(minutes=30)).floor("h") - pd.Timedelta(hours=zurueck)
+        if t < a + pd.Timedelta(hours=1) or t not in kurve.index or not np.isfinite(kurve[t]):
+            continue
+        fenster = mess[(mess.index > t - pd.Timedelta(minutes=30)) & (mess.index <= t + pd.Timedelta(minutes=30))]
+        if len(fenster) < 3:
+            continue
+        h = str(t.hour) if str(t.hour) in st else ("4" if 5 <= t.hour <= 12 and "4" in st else None)
+        if h is None:
+            return p, q, None
+        dev = float(fenster.mean() - kurve[t])
+        bisher = float(mess[(mess.index >= a) & (mess.index <= jetzt)].min())
+        neu = min(p + min(st[h]["faktor"] * dev, ABEND_MAX_WAERMER), bisher)
+        q_neu = q
+        if dev < ab["schwelle"] and st[h].get("q05_kalt") is not None:
+            q_neu = min(q, st[h]["q05_kalt"])
+        info = dict(stunde=t.strftime("%H:%M"), abweichung=round(dev, 1), vorher=round(p, 1),
+                    korrektur=round(neu - p, 1), bisher_min=round(bisher, 1))
+        return neu, q_neu, info
+    return p, q, None
+
+
+def rechnen(daten, korr, jetzt=None, mess=None):
     jetzt = jetzt if jetzt is not None else pd.Timestamp.now(tz=quellen.TZ).tz_localize(None)
     d2 = daten.get("d2", (None, pd.DataFrame()))[1]
     eu = daten["eu"][1]
@@ -96,9 +127,13 @@ def rechnen(daten, korr, jetzt=None):
                  else ql["luecke"] if (luecke and "luecke" in ql) else ql["sonst"])
         else:
             q = L["q05_klar"] if klar else L["q05_sonst"]
+        n = len(w)
+        abend = None
+        if vorlauf == 0:
+            g0 = np.array([min(1, (j + 1) / 3, (n - j) / 3) for j in range(n)])
+            p, q, abend = abendkorrektur(p, q, w.kurve + (p - w.kurve.min()) * g0, a, jetzt, mess, korr.get("abend"))
         # Kurve in der Nacht an die vorhergesagte Tiefsttemperatur angleichen (weich an den Rändern)
         delta = p - w.kurve.min()
-        n = len(w)
         for j, t in enumerate(w.index):
             g = min(1, (j + 1) / 3, (n - j) / 3)
             H.loc[t, "kurve"] = H.loc[t, "kurve"] + delta * g
@@ -106,7 +141,7 @@ def rechnen(daten, korr, jetzt=None):
         w = H[(H.index >= a) & (H.index <= b)]
         naechte.append(dict(
             nacht=D.strftime("%Y-%m-%d"), vorlauf=vorlauf, tmin=round(p, 1), unguenstig=round(p + q, 1),
-            strahlung=bool(klar), luecke=bool(luecke), kalt=bool(klar and p < L.get("kalt_schwelle", -99)), d2=round(f["d2"], 1), ec=round(f["ec"], 1),
+            strahlung=bool(klar), luecke=bool(luecke), abend=abend, kalt=bool(klar and p < L.get("kalt_schwelle", -99)), d2=round(f["d2"], 1), ec=round(f["ec"], 1),
             arome=None if w.arome.count() < 10 else round(w.arome.min(), 1),
             ens10=None if w.ens10.count() < 10 else round(w.ens10.min(), 1),
             unter0=int((w.kurve < 0).sum()), unter1=int((w.kurve < -1).sum()), unter2=int((w.kurve < -2).sum()),
@@ -134,7 +169,10 @@ def laufen():
         return None
     speichern({k: v for k, v in daten.items() if k not in quellen.ERSATZ})
     korr = json.load(open(os.path.join(SITE, "korrektur.json"), encoding="utf-8"))
-    v = rechnen(daten, korr)
+    from . import mysens
+    d = mysens.lesen("MS-TL0189")
+    mess = d["air_temperature"].dropna() if len(d) and "air_temperature" in d else None
+    v = rechnen(daten, korr, mess=mess)
     v["messung"] = messung()
     json.dump(v, open(os.path.join(SITE, "vorschau.json"), "w", encoding="utf-8"), ensure_ascii=False)
     verlauf_speichern(v)
@@ -157,10 +195,24 @@ def messung(sensor="MS-TL0189", stunden=40):
 
 
 VERLAUF = os.path.join(ROOT, "daten", "verlauf.csv")
-SPALTEN = ["stand", "nacht", "vorlauf", "tmin", "unguenstig", "d2", "ec", "arome", "ens10", "strahlung", "wolken", "wind"]
+SPALTEN = ["stand", "nacht", "vorlauf", "tmin", "unguenstig", "d2", "ec", "arome", "ens10", "strahlung", "wolken", "wind",
+           "abend_abweichung", "abend_korrektur"]
 
 
 def verlauf_speichern(v):
     """Jede ausgegebene Vorschau festhalten – daraus entsteht der echte Soll-Ist-Vergleich."""
-    neu = pd.DataFrame([dict(stand=v["stand"], **{k: n.get(k) for k in SPALTEN[1:]}) for n in v["naechte"]], columns=SPALTEN)
+    zeilen = []
+    for n in v["naechte"]:
+        z = dict(stand=v["stand"], **{k: n.get(k) for k in SPALTEN[1:]})
+        ab = n.get("abend") or {}
+        z["abend_abweichung"], z["abend_korrektur"] = ab.get("abweichung"), ab.get("korrektur")
+        zeilen.append(z)
+    neu = pd.DataFrame(zeilen, columns=SPALTEN)
+    if os.path.exists(VERLAUF):
+        with open(VERLAUF, encoding="utf-8") as fh:
+            kopf = fh.readline().strip().split(",")
+        if kopf != SPALTEN:   # neue Spalten: Datei einmal mit allen Spalten neu schreiben
+            alt = pd.read_csv(VERLAUF)
+            pd.concat([alt.reindex(columns=SPALTEN), neu]).to_csv(VERLAUF, index=False)
+            return
     neu.to_csv(VERLAUF, mode="a", header=not os.path.exists(VERLAUF), index=False)

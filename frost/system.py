@@ -211,13 +211,16 @@ def lernen():
             "kalt_schwelle": KALT,
             "q05_lage": abschlag_je_lage(res, klar, p, luecke), "luecke_wolken": LUECKE_WOLKEN, "luecke_wind": LUECKE_WIND}
         pruef[v] = pd.DataFrame({"gemessen": y, "vorschau": p, "d2": X.d2, "ec": X.ec})
+        if v == 0:
+            p0, q0 = p, ergebnis["vorlauf"][0]["q05_lage"]
     ergebnis["stuendlich"] = stuendlich_lernen(A, ref)
+    ergebnis["abend"] = abend_lernen(A, ref, y_all, p0, q0)
     pruef["gemessen"] = y_all
     return ergebnis, pruef
 
 
-KALT = -2.0
-LUECKE_WOLKEN, LUECKE_WIND = 50, 6   # Wolkenlücke: mind. eine Stunde < 50 % Wolken bei < 6 km/h Wind   # ab dieser vorhergesagten Tiefsttemperatur gilt eine Nacht als "kalt"
+KALT = -2.0                          # ab dieser vorhergesagten Tiefsttemperatur gilt eine Nacht als "kalt"
+LUECKE_WOLKEN, LUECKE_WIND = 50, 6   # Wolkenlücke: mind. eine Stunde < 50 % Wolken bei < 6 km/h Wind
 
 
 def wolkenluecke(A):
@@ -246,11 +249,16 @@ def abschlag_je_lage(res, klar, vorschau, luecke=None):
     return out
 
 
-def stuendlich_lernen(A, ref):
-    obs = ref["T"].resample("1h").mean()
+def stunden_messung(T):
+    """Gemessene Stundenwerte: Mittel der Werte von 30 Minuten vor bis 30 Minuten nach der vollen Stunde."""
+    obs = T.resample("30min").mean()
     obs.index = obs.index + pd.Timedelta("30min")
     obs = obs.resample("1h").mean()
-    H = pd.DataFrame(index=obs.index)
+    return obs
+
+
+def stunden_merkmale(A, index):
+    H = pd.DataFrame(index=index)
     for k in ("d2", "eu", "ec"):
         H[k] = A[k]["temperature_2m_previous_day1"]
     H["d2"] = H.d2.fillna(H.eu)
@@ -262,9 +270,81 @@ def stuendlich_lernen(A, ref):
     H["hs"], H["hc"] = np.sin(2 * np.pi * hr / 24), np.cos(2 * np.pi * hr / 24)
     doy = H.index.dayofyear
     H["s"], H["c"] = np.sin(2 * np.pi * doy / 365), np.cos(2 * np.pi * doy / 365)
+    return H
+
+
+def stuendlich_lernen(A, ref):
+    obs = stunden_messung(ref["T"])
+    H = stunden_merkmale(A, obs.index)
     ok = H[STUENDLICH].notna().all(1) & obs.notna()
     r = Ridge(alpha=1).fit(H[STUENDLICH][ok], obs[ok])
     return {"merkmale": STUENDLICH, "coef": dict(zip(STUENDLICH, map(float, r.coef_))), "intercept": float(r.intercept_)}
+
+
+# ---------------------------------------------------------------- Abendkorrektur
+ABEND_STUNDEN = [19, 20, 21, 22, 23, 0, 1, 2, 3, 4]
+ABEND_SCHWELLE = -1.5     # ab so viel "kälter als erwartet" gilt der eigene, tiefere ungünstige Fall
+
+
+def nachtkurve(h, D, p):
+    """Stundenkurve der Nacht (18–9 Uhr) an die Tiefsttemperatur p angeglichen – genau wie in der Vorschau."""
+    w = h[D - pd.Timedelta(hours=6): D + pd.Timedelta(hours=9)]
+    n = len(w)
+    g = np.array([min(1, (j + 1) / 3, (n - j) / 3) for j in range(n)])
+    return w + (p - w.min()) * g
+
+
+def abend_lernen(A, ref, y, p, q_lage):
+    """Wie stark sagt die gemessene Abweichung am Abend den Fehler der Tiefsttemperatur voraus?
+    Ehrlich geprüft: Stundenkurve und Faktoren jeweils ohne den Monat der geprüften Nacht gelernt."""
+    obs = stunden_messung(ref["T"])
+    H = stunden_merkmale(A, obs.index)
+    okH = H[STUENDLICH].notna().all(1)
+    h = pd.Series(index=H.index, dtype=float)
+    mon = H.index.to_period("M")
+    for m in mon.unique():
+        tr, te = (mon != m) & okH & obs.notna(), (mon == m) & okH
+        if te.sum():
+            h[te] = Ridge(alpha=1).fit(H[STUENDLICH][tr], obs[tr]).predict(H[STUENDLICH][te])
+    T = ref["T"]
+    zeilen = []
+    for D in p.index:
+        k = nachtkurve(h, D, p[D])
+        if len(k) < 16 or k.isna().any():
+            continue
+        z = {"nacht": D, "res": y[D] - p[D], "y": y[D], "p": p[D]}
+        for t in ABEND_STUNDEN:
+            zt = D.normalize() + pd.Timedelta(hours=t) - (pd.Timedelta(days=1) if t >= 12 else pd.Timedelta(0))
+            z[f"d{t}"] = obs.get(zt, np.nan) - k.get(zt, np.nan)
+            z[f"m{t}"] = T[D - pd.Timedelta(hours=6): zt + pd.Timedelta(minutes=30)].min()
+        zeilen.append(z)
+    R = pd.DataFrame(zeilen).set_index("nacht")
+    out, mon = {}, R.index.to_period("M")
+    for t in ABEND_STUNDEN:
+        d = R.dropna(subset=[f"d{t}", f"m{t}"])
+        if len(d) < 100:
+            continue
+        x = d[[f"d{t}"]].values
+        # Faktor ehrlich (Monat ausgelassen) für die Prüfung, dann aus allen Nächten für den Betrieb
+        pk = pd.Series(index=d.index, dtype=float)
+        md = d.index.to_period("M")
+        for m in md.unique():
+            tr = md != m
+            b = Ridge(alpha=1, fit_intercept=False).fit(x[tr], d.res[tr]).coef_[0]
+            pk[~tr] = d.p[~tr] + b * d[f"d{t}"][~tr]
+        pk = np.minimum(pk, d[f"m{t}"])            # die Nacht kann nicht wärmer enden als bisher gemessen
+        neu = d.y - pk
+        kalt = d[f"d{t}"] < ABEND_SCHWELLE
+        b = float(Ridge(alpha=1, fit_intercept=False).fit(x, d.res).coef_[0])
+        q_kalt = float(np.quantile(neu[kalt], 0.05)) if kalt.sum() >= 15 else None
+        out[str(t)] = {"faktor": b, "q05_kalt": q_kalt, "n": int(len(d)), "n_kalt": int(kalt.sum()),
+                       "mae_vorher": float(d.res.abs().mean()), "mae_nachher": float(neu.abs().mean()),
+                       "mae_kalt_vorher": float(d.res[kalt].abs().mean()) if kalt.sum() else None,
+                       "mae_kalt_nachher": float(neu[kalt].abs().mean()) if kalt.sum() else None,
+                       "fehler_kalt_vorher": float(d.res[kalt].mean()) if kalt.sum() else None,
+                       "fehler_kalt_nachher": float(neu[kalt].mean()) if kalt.sum() else None,
+                       "unter_ungünstig_kalt_vorher": float((d.res[kalt] < q_lage["sonst"]).mean()) if kalt.sum() else None}
+    return {"stunden": out, "schwelle": ABEND_SCHWELLE}
 
 
 # ---------------------------------------------------------------- Seite bauen
